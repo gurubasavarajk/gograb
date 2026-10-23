@@ -23,6 +23,18 @@ export function AuthProvider({ children }) {
   }
 
   useEffect(() => {
+    // Check if demo user is set for sandbox browser testing
+    const demoUser = localStorage.getItem('gograb_demo_user')
+    if (demoUser) {
+      try {
+        const parsed = JSON.parse(demoUser)
+        setUser(parsed.user)
+        setProfile(parsed.profile)
+        setLoading(false)
+        return
+      } catch {}
+    }
+
     // Get initial session
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       setUser(session?.user ?? null)
