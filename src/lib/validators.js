@@ -114,3 +114,31 @@ export const reviewSchema = z.object({
   rating: z.coerce.number().int().min(1).max(5),
   body:   z.string().min(10, 'Review is too short').max(1000),
 })
+
+// ── Coupon Schema ───────────────────────────────────────────────────────────
+export const couponSchema = z.object({
+  code: z
+    .string()
+    .min(3, 'Code must be at least 3 characters')
+    .max(20, 'Code must be at most 20 characters')
+    .regex(/^[A-Z0-9_-]+$/, 'Coupon code can only contain uppercase letters, numbers, and dashes'),
+  discount_type: z.enum(['percentage', 'flat']),
+  discount_value: z.coerce.number().positive('Discount value must be greater than 0'),
+  min_order_value: z.coerce.number().min(0, 'Minimum order cannot be negative').default(0),
+})
+
+// ── Listing Report Schema ───────────────────────────────────────────────────
+export const reportListingSchema = z.object({
+  reason: z.string().min(5, 'Reason must be at least 5 characters').max(500),
+})
+
+// ── Input Sanitization Helper ───────────────────────────────────────────────
+export function sanitizeText(input = '') {
+  if (typeof input !== 'string') return ''
+  return input
+    .replace(/<[^>]*>/g, '') // Strip full HTML tags like <script>, </script>, <div>
+    .replace(/[<>]/g, '')    // Strip any remaining loose angle brackets
+    .replace(/javascript:/gi, '') // Prevent JS protocol
+    .trim()
+}
+

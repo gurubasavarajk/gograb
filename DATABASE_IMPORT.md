@@ -281,7 +281,31 @@ JOIN public.vendors v ON v.vendor_id = s.merchant_code;
 
 ---
 
-## 8. Summary Checklist Before Launching
+---
+
+## 9. Phase 3 Innovation Tables (Extended Feature Schemas)
+
+If importing data for social commerce, reviews, promotions, or loyalty rewards, follow these schemas:
+
+### Table 6: `public.reviews`
+- `id UUID PRIMARY KEY`, `product_id UUID REFERENCES products(id)`, `customer_id UUID REFERENCES profiles(id)`
+- `rating INTEGER (1-5)`, `comment TEXT`, `images TEXT[]`, `is_verified_purchase BOOLEAN`, `created_at TIMESTAMPTZ`
+
+### Table 7: `public.coupons`
+- `id UUID PRIMARY KEY`, `vendor_id UUID REFERENCES vendors(id)`
+- `code TEXT UNIQUE (uppercase)`, `discount_type TEXT ('percentage' | 'flat')`, `discount_value NUMERIC`, `min_order_value NUMERIC`, `is_active BOOLEAN`
+
+### Table 8: `public.loyalty_points`
+- `id UUID PRIMARY KEY`, `customer_id UUID REFERENCES profiles(id) UNIQUE`
+- `points_balance INTEGER DEFAULT 0`, `updated_at TIMESTAMPTZ`
+
+### Table 9: `public.shop_follows`
+- `customer_id UUID REFERENCES profiles(id)`, `vendor_id UUID REFERENCES vendors(id)`
+- `PRIMARY KEY (customer_id, vendor_id)`
+
+---
+
+## 10. Summary Checklist Before Launching
 
 - [ ] `profiles` imported with valid roles (`'customer'` or `'vendor'`).
 - [ ] `vendors` mapped to corresponding `profile_id`.
@@ -289,3 +313,5 @@ JOIN public.vendors v ON v.vendor_id = s.merchant_code;
 - [ ] Active products display on GoGrab Home, Search, and Category pages.
 - [ ] Add to Cart, Buy Now, and Cashfree payment flows verified with live products.
 - [ ] RLS policies confirmed active on all tables.
+- [ ] Zero rows verified prior to production launch.
+

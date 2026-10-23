@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   Search, ShoppingCart, Heart, User, Store, ChevronDown,
-  Menu, X, LogOut, Package, MapPin, Sparkles, ShieldCheck
+  Menu, X, LogOut, Package, MapPin, Sparkles, ShieldCheck, Mic, MicOff, Globe
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/constants/routes'
 import { useCart } from '@/hooks/useCart'
 import { useWishlist } from '@/hooks/useWishlist'
+import { useLanguage } from '@/context/LanguageContext'
+import LoyaltyPointsBadge from '@/components/customer/LoyaltyPointsBadge'
+import toast from 'react-hot-toast'
 
 export const MAIN_CATEGORIES = [
   'All Categories',
@@ -23,6 +26,7 @@ export const MAIN_CATEGORIES = [
 
 export default function Navbar() {
   const { user, profile, signOut, isCustomer, isVendor } = useAuth()
+  const { lang, changeLanguage, t } = useLanguage()
   const { itemCount: cartCount } = useCart()
   const { itemCount: wishlistCount } = useWishlist()
   const navigate = useNavigate()
@@ -32,6 +36,55 @@ export default function Navbar() {
   const [accountDropOpen, setAccountDropOpen] = useState(false)
   const [searchCategory, setSearchCategory] = useState('All Categories')
   const [searchQuery, setSearchQuery] = useState('')
+  const [isListening, setIsListening] = useState(false)
+
+  const handleVoiceSearch = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      toast.error(t('voiceUnsupported'))
+      return
+    }
+
+    try {
+      const recognition = new SpeechRecognition()
+      recognition.lang = lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN'
+      recognition.continuous = false
+      recognition.interimResults = false
+
+      recognition.onstart = () => {
+        setIsListening(true)
+        toast.loading(t('voiceListening'), { id: 'voice-toast' })
+      }
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript
+        setSearchQuery(transcript)
+        toast.dismiss('voice-toast')
+        toast.success(`Heard: "${transcript}"`)
+        navigate(`/?q=${encodeURIComponent(transcript)}`)
+      }
+
+      recognition.onerror = (e) => {
+        setIsListening(false)
+        toast.dismiss('voice-toast')
+        if (e.error === 'not-allowed') {
+          toast.error('Microphone access was denied. Please allow mic permission.')
+        } else {
+          toast.error('Voice input error. You can type to search.')
+        }
+      }
+
+      recognition.onend = () => {
+        setIsListening(false)
+        toast.dismiss('voice-toast')
+      }
+
+      recognition.start()
+    } catch {
+      setIsListening(false)
+      toast.error('Voice search failed to initialize.')
+    }
+  }
 
   useEffect(() => {
     setMobileMenuOpen(false)
@@ -108,9 +161,22 @@ export default function Navbar() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search for products, brands, artisans and more..."
+              placeholder={t('searchPlaceholder')}
               className="w-full py-2.5 px-4 text-sm text-slate-900 dark:text-white bg-transparent placeholder:text-slate-400 focus:outline-none"
             />
+
+            {/* Voice Search Button */}
+            <button
+              type="button"
+              onClick={handleVoiceSearch}
+              title="Search with Voice"
+              aria-label="Voice Search"
+              className={`p-2 transition-colors cursor-pointer mr-1 ${
+                isListening ? 'text-rose-500 animate-pulse' : 'text-slate-400 hover:text-emerald-600'
+              }`}
+            >
+              <Mic size={18} />
+            </button>
 
             <button
               type="submit"
@@ -121,8 +187,23 @@ export default function Navbar() {
             </button>
           </form>
 
-          {/* Right: Actions (Become a Seller, Account, Cart) */}
+          {/* Right: Actions (Language, Become a Seller, Account, Cart) */}
           <div className="flex items-center gap-2 sm:gap-4">
+
+            {/* Multilingual i18n Language Switcher */}
+            <div className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <Globe size={13} className="text-emerald-600 shrink-0" />
+              <select
+                value={lang}
+                onChange={(e) => changeLanguage(e.target.value)}
+                className="bg-transparent focus:outline-none cursor-pointer text-slate-800 dark:text-slate-200 font-semibold"
+                aria-label="Select Language"
+              >
+                <option value="en" className="dark:bg-[#141724]">EN</option>
+                <option value="kn" className="dark:bg-[#141724]">ಕನ್ನಡ</option>
+                <option value="hi" className="dark:bg-[#141724]">हिन्दी</option>
+              </select>
+            </div>
 
             {/* Become a Seller Link */}
             {!isVendor && (
@@ -251,6 +332,9 @@ export default function Navbar() {
               )}
             </div>
 
+            {/* Customer Loyalty Points Badge */}
+            <LoyaltyPointsBadge />
+
             {/* Wishlist Link (Quick Shortcut) */}
             <Link
               to={ROUTES.WISHLIST}
@@ -309,6 +393,15 @@ export default function Navbar() {
       <div className="border-t border-slate-100 dark:border-white/5 bg-slate-50/90 dark:bg-[#0a0d14]/90 backdrop-blur-xs hidden md:block">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
           <ul className="flex items-center justify-between gap-1 overflow-x-auto py-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <li>
+              <Link
+                to={ROUTES.LOCAL_SHOPS}
+                className="px-3 py-1 rounded-md text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/40 whitespace-nowrap inline-flex items-center gap-1.5 transition-colors"
+              >
+                <MapPin size={13} />
+                <span>Nearby Shops</span>
+              </Link>
+            </li>
             {MAIN_CATEGORIES.slice(1).map((cat) => (
               <li key={cat}>
                 <Link
@@ -335,7 +428,14 @@ export default function Navbar() {
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e111a] px-4 py-4 space-y-4 shadow-xl">
           <div className="space-y-1">
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">Categories</p>
+            <Link
+              to={ROUTES.LOCAL_SHOPS}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30"
+            >
+              <MapPin size={16} />
+              <span>Nearby Local Shops & Stores</span>
+            </Link>
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-2">Categories</p>
             {MAIN_CATEGORIES.map((cat) => (
               <Link
                 key={cat}

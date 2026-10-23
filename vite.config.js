@@ -20,6 +20,21 @@ export default defineConfig({
     port: 5173,
     open: true,
   },
+  build: {
+    sourcemap: false,
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('recharts')) return 'charts'
+            if (id.includes('leaflet')) return 'maps'
+            if (id.includes('lucide-react')) return 'icons'
+          }
+        },
+      },
+    },
+  },
   define: {
     // Prevent accidental exposure of Node env in browser
     'process.env': {},

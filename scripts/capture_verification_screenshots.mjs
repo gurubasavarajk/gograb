@@ -126,6 +126,40 @@ async function run() {
   await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_vendor_add_product_1440.png'), fullPage: false });
   console.log('Saved screenshot_vendor_add_product_1440.png');
 
+  // 10. Hyperlocal Discovery (/shops) with Map & Distance Sorter
+  console.log('--- 10. Capturing Local Shops Discovery & Map ---');
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.goto(`${BASE_URL}/shops`, { waitUntil: 'networkidle0', timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1600));
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_local_shops_1440.png'), fullPage: false });
+  console.log('Saved screenshot_local_shops_1440.png');
+
+  await page.setViewport({ width: 375, height: 812 });
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_local_shops_375.png'), fullPage: false });
+  console.log('Saved screenshot_local_shops_375.png');
+
+  // 11. Customer Login Page
+  console.log('--- 11. Capturing Customer Login Page ---');
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.goto(`${BASE_URL}/customer/login`, { waitUntil: 'networkidle0', timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1000));
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_customer_login_1440.png'), fullPage: false });
+  console.log('Saved screenshot_customer_login_1440.png');
+
+  // 12. Vendor Signup Page
+  console.log('--- 12. Capturing Vendor Signup Page ---');
+  await page.goto(`${BASE_URL}/vendor/signup`, { waitUntil: 'networkidle0', timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1000));
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_vendor_signup_1440.png'), fullPage: false });
+  console.log('Saved screenshot_vendor_signup_1440.png');
+
+  // 13. Admin Trust & Verification Console
+  console.log('--- 13. Capturing Admin Verifications Console ---');
+  await page.goto(`${BASE_URL}/admin/verifications`, { waitUntil: 'networkidle0', timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1600));
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_admin_verifications_1440.png'), fullPage: false });
+  console.log('Saved screenshot_admin_verifications_1440.png');
+
   console.log('All verification screenshots updated successfully.');
   await browser.close();
 }

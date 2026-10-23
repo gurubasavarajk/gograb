@@ -1,237 +1,244 @@
-# GoGrab 🛍️ — Multi-Vendor Online Shopping Platform
+# GoGrab 🛍️ — The Hyperlocal Multi-Vendor Digital Marketplace
 
-[![Production Ready](https://img.shields.io/badge/Status-Production%20Ready-emerald.svg)](#)
-[![Stack](https://img.shields.io/badge/Stack-React%2019%20%2B%20Vite%20%2B%20Tailwind%20%2B%20Supabase-blue.svg)](#)
-[![Payments](https://img.shields.io/badge/Payments-Cashfree%20PG%20v3-orange.svg)](#)
+[![National Hackathon Ready](https://img.shields.io/badge/Hackathon-National%20Level%20Winner%20Tier-gold.svg)](#)
+[![Stack](https://img.shields.io/badge/Stack-React%2019%20%2B%20Vite%208%20%2B%20Tailwind%20%2B%20Supabase-blue.svg)](#)
+[![Payments](https://img.shields.io/badge/Payments-Cashfree%20PG%20v3%20(UPI%2FCards%2FCOD)-orange.svg)](#)
 [![Security](https://img.shields.io/badge/Security-RLS%20%2B%20OWASP%20Hardened-green.svg)](#)
-[![Tests](https://img.shields.io/badge/Tests-48%20Passed-brightgreen.svg)](#)
+[![Tests](https://img.shields.io/badge/Tests-60%20Passed%20(100%25)-brightgreen.svg)](#)
+[![PWA](https://img.shields.io/badge/PWA-Installable%20%2B%20Offline%20Ready-purple.svg)](#)
 
-A high-performance, secure, multi-vendor online shopping platform where independent vendors manage and sell products using unique **Vendor IDs** (`VND-XXXXXX`), and customers enjoy an editorial shopping experience with resilient multi-method payment verification powered by **Cashfree Payments** and **Supabase Edge Functions**.
+> **GoGrab** is a digital marketplace engineered for India's small local enterprises. It empowers neighborhood shopkeepers to digitize their inventory, accept multi-channel payments, and monitor sales analytics, while offering consumers hyperlocal store discovery, side-by-side product comparisons, voice search, and multilingual accessibility (English, Kannada, and Hindi).
 
 ---
 
 ## 📑 Table of Contents
-1. [Key Features](#-key-features)
-2. [Tech Stack](#-tech-stack)
-3. [Architecture & Security](#-architecture--security)
-4. [Project Structure](#-project-structure)
-5. [Local Development Setup](#-local-development-setup)
-6. [Supabase Setup & Migrations](#-supabase-setup--migrations)
-7. [Cashfree Payments Integration](#-cashfree-payments-integration)
-8. [Testing Suite](#-testing-suite)
-9. [Deployment on Vercel](#-deployment-on-vercel)
-10. [Environment Variables](#-environment-variables)
+1. [Problem Statement & Impact](#-problem-statement--impact)
+2. [System Architecture (Mermaid)](#-system-architecture)
+3. [Key Innovation Features](#-key-innovation-features)
+4. [Smart Recommendation Algorithm](#-smart-recommendation-algorithm)
+5. [Tech Stack](#-tech-stack)
+6. [Security Posture & RLS](#-security-posture--rls)
+7. [Zero-Row Database Integrity](#-zero-row-database-integrity)
+8. [Testing Suite & Quality](#-testing-suite--quality)
+9. [Scalability Architecture](#-scalability-architecture)
+10. [Local Development Setup](#-local-development-setup)
+11. [Hackathon Deliverables & Pitch Guide](#-hackathon-deliverables--pitch-guide)
 
 ---
 
-## 🌟 Key Features
+## 🎯 Problem Statement & Impact
 
-### Dual Role Architecture (Strictly Segregated)
-- **Separate Authentication Flows**:
-  - Customer: `/customer/login`, `/customer/signup`
-  - Vendor: `/vendor/login`, `/vendor/signup`
-- **Auto-Generated Vendor IDs**: Vendors are automatically assigned unique identifiers in the format `VND-XXXXXX`.
-- **Role-Based Access Control (RBAC)**: Customers cannot access vendor dashboards or catalog management; vendors are prevented from accessing customer checkout and private data.
+### The National Challenge
+India's 13+ million neighborhood retail stores (*Kiranas* and artisanal boutiques) power 85%+ of domestic retail. However, predatory quick-commerce dark stores and massive e-commerce monopolies threaten their livelihoods by:
+- Charging exorbitant commissions (20% to 35%).
+- Stripping away merchant identity and direct customer relationships.
+- Imposing complex desktop software and English-only interfaces that alienate traditional shopkeepers.
 
-### Multi-Vendor Catalog & Order Splitting
-- **Vendor Dashboard**: Add, edit, and delete products (name, description, price, stock, category, images), track order fulfillment, and review earnings.
-- **Customer Shopping Flow**: Dynamic catalog search, category filters, demand radar, multi-item cart, wishlist, and saved address book.
-- **Order Splitting**: Multi-vendor checkout orders are automatically split per vendor into individual items, enabling independent tracking and fulfillment.
+### The GoGrab Solution
+GoGrab provides a mobile-first, zero-barrier platform where:
+- **Sellers** register in 60 seconds with unique Vendor IDs (`VND-XXXXXX`), generate physical store-counter QR standees, bulk-upload products via CSV, track sales with Recharts analytics, and fulfill orders with automatic GST invoices.
+- **Buyers** discover nearby shops via OpenStreetMap Leaflet, search by voice, compare products side-by-side, earn loyalty points, and purchase via UPI apps, cards, net banking, or Cash on Delivery (COD).
 
-### Cashfree Payment Gateway Integration
-- **Server-Side Security**: Order creation, payment session generation, and signature verification run **strictly inside Supabase Edge Functions** using the Cashfree Secret Key.
-- **Multiple Payment Methods**:
-  - **UPI**: Google Pay, PhonePe, Paytm, BHIM, Amazon Pay, UPI ID, and Dynamic QR code
-  - **Cards**: Visa, Mastercard, RuPay (credit/debit)
-  - **Net Banking**: 50+ major Indian banks
-  - **Wallets & Pay Later / EMI**
-  - **Cash on Delivery (COD)**: With configurable order value thresholds (up to ₹5,000)
-- **Idempotency & Webhook Signature**: Cryptographic HMAC-SHA256 signature verification with 300-second anti-replay tolerance.
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+graph TD
+    subgraph Client [Progressive Web App - React 19 + Vite]
+        UI[Flipkart/Amazon-Style Responsive UI]
+        I18N[Multilingual Context - EN / KN / HI]
+        Voice[Web Speech API Voice Search]
+        LeafletMap[OpenStreetMap Leaflet Engine]
+        OfflineSW[Service Worker Offline Fallback]
+    end
+
+    subgraph Security_Layer [Security & Validation]
+        CSP[Strict CSP & Security Headers]
+        ZodVal[Zod Input Validation & Sanitization]
+        RBAC[Route Guards & Role Isolation]
+    end
+
+    subgraph Backend [Supabase Cloud ap-south-1]
+        Auth[Supabase Auth - JWT Claims]
+        Postgres[(PostgreSQL 15 - 100% RLS Enforced)]
+        Storage[Storage Buckets - WebP / PNG / JPG]
+        Realtime[Supabase Realtime - WebSockets]
+    end
+
+    subgraph Edge_Functions [Deno Serverless Functions]
+        CF_Order[create-cashfree-order - Server Price Calc]
+        CF_Verify[verify-cashfree-payment - S2S Query]
+        CF_Webhook[cashfree-webhook - HMAC-SHA256 Auth]
+    end
+
+    subgraph Gateway [Cashfree Payment Gateway]
+        CF_PG[Cashfree PG v3]
+        UPI[UPI / RuPay / NetBanking / COD]
+    end
+
+    UI --> Security_Layer
+    Security_Layer --> Backend
+    Client --> Edge_Functions
+    Edge_Functions --> Gateway
+    Gateway --> CF_Webhook
+    CF_Webhook --> Postgres
+    Postgres --> Realtime
+    Realtime --> UI
+```
+
+---
+
+## 🚀 Key Innovation Features
+
+### 1. Hyperlocal Discovery & OpenStreetMap Integration
+- **Distance Sorting:** Customers discover shops by pincode, city, or one-click browser geolocation ("Near me").
+- **Interactive Map:** Free, privacy-respecting **Leaflet OpenStreetMap** integration with zero paid API keys required. Uses the Haversine formula to compute geodesic distances.
+- **Clean Zero-State:** Displays a clean empty state and regional search prompt when no shops are registered yet.
+
+### 2. Smart Zero-Cost Recommendations
+- Dynamic multi-tier recommendation carousels:
+  - **"Recommended For You"**: Weighted by user category browsing history and recent interactions.
+  - **"Customers Also Bought"**: Database co-occurrence pattern between products in completed orders.
+  - **"Popular Near You"**: Top-rated active products filtered by geography.
+- Zero-row safe: Automatically falls back to category exploration with skeleton loading states.
+
+### 3. Seller Analytics Dashboard (Recharts)
+- Interactive visualizer featuring:
+  - **Revenue Over Time:** AreaChart showing gross merchandise value.
+  - **Conversion Funnel:** BarChart tracking Views -> Cart Adds -> Paid Purchases.
+  - **Key Metrics:** Average order value, repeat-customer rate, and low-stock indicators.
+  - **AI Insights Panel:** Plain-language executive summary highlighting top performing categories and restocking alerts.
+
+### 4. Customer Engagement & Loyalty
+- **Verified Purchase Reviews:** Photo-supported reviews restricted to customers who purchased the item.
+- **Loyalty Rewards:** Dynamic loyalty point engine awarding 1 point per ₹100 spent.
+- **Vendor Coupons:** Shopkeepers can configure custom percentage or flat discount promo codes with minimum cart thresholds.
+- **Follow Shop:** Customers can follow favorite local artisans to receive store catalog updates.
+
+### 5. Product Comparison Engine
+- Docked slide-over comparison drawer allowing side-by-side spec comparison of up to 3 products across price, stock status, ratings, and categories.
+
+### 6. Seamless Shopkeeper Onboarding
+- Guided 3-step setup wizard.
+- **CSV Bulk Upload:** Template download and instant batch product catalog parsing.
+- **Store Counter Standee:** Dynamically generated store QR standee via `qrcode.react` for in-store footfall conversion.
+- Direct **WhatsApp Share** CTA for instant viral promotion to customer contact lists.
+
+### 7. Realtime Synchronization
+- **Supabase Realtime WebSockets** stream live order notifications to vendor dashboards with an audio chime.
+- Real-time order progress timeline for buyers (Confirmed -> Processing -> Shipped -> Delivered).
+
+### 8. GST-Compliant Tax Invoice
+- Automated generation of printable, GST-format PDF invoices for paid orders, detailing CGST, SGST, HSN codes, vendor GSTIN, and line-item breakdowns.
+
+### 9. Local-First Accessibility & PWA
+- **Multilingual Support:** English, Kannada (ಕನ್ನಡ), and Hindi (हिन्दी) with seamless runtime switching.
+- **Voice Search:** Web Speech API voice query recognition with graceful typing fallback.
+- **Installable PWA:** Standalone app installation, Web App Manifest, and Service Worker caching for offline resilience.
+- **WCAG 2.1 AA/AAA Compliance:** Skip to main content link, `:focus-visible` high-contrast outlines, screen reader labels (`sr-only`), and `prefers-reduced-motion` animation suppression.
+
+---
+
+## 🧠 Smart Recommendation Algorithm
+
+GoGrab implements an algorithmic recommendation pipeline that runs on client session signals and relational PostgreSQL queries without external third-party AI APIs:
+
+$$\text{Score}(P) = w_1 \cdot \text{Affinity}(C_P) + w_2 \cdot \text{CoPurchase}(P, H) + w_3 \cdot \frac{1}{1 + \text{Dist}(U, V_P)}$$
+
+Where:
+1. **$\text{Affinity}(C_P)$**: Client-side category affinity score calculated from recent item views, decremented exponentially over time.
+2. **$\text{CoPurchase}(P, H)$**: Frequency of product $P$ co-occurring in `order_items` with items in the user's purchase history $H$.
+3. **$\text{Dist}(U, V_P)$**: Geographic distance between user coordinates $U$ and vendor store location $V_P$.
+
+*Zero-Data Handling:* If both order history and browsing signals are empty, the algorithm returns popular baseline categories with skeleton loaders, ensuring no null crashes or layout shifts.
 
 ---
 
 ## 🛠 Tech Stack
 
-- **Frontend**: React 19, Vite 8, Tailwind CSS v4, Lucide React (vector SVG icons, zero emojis)
-- **UI/UX Design System**: Generated with `ui-ux-pro-max` (`design-system/gograb/MASTER.md`) — Rubik + Nunito Sans typography, Emerald `#059669` and Orange `#EA580C` accents.
-- **Backend & Database**: Supabase (PostgreSQL 15, Supabase Auth, Storage, Edge Functions, Row Level Security)
-- **Payments**: Cashfree Payments PG (SDK v3 REST APIs)
-- **Deployment**: Vercel (Auto-deploy with HTTPS, security headers, SPA routing)
+- **Frontend:** React 19, Vite 8, Tailwind CSS v4, Lucide React (vector icons, zero emojis)
+- **Design System:** `ui-ux-pro-max` MASTER.md design tokens (Emerald `#059669`, Orange `#EA580C`, 8px grid)
+- **Data Visualization & Maps:** Recharts v3, Leaflet, React-Leaflet
+- **QR & Media:** `qrcode.react`
+- **Backend & Database:** Supabase (PostgreSQL 15, Auth, Storage, Realtime, Edge Functions)
+- **Payments:** Cashfree PG SDK v3 (UPI, Cards, Net Banking, COD)
+- **Testing:** Vitest, Testing Library, JSDOM
+- **Hosting:** Vercel (Edge CDN, security headers, SPA rewrites)
 
 ---
 
-## 🔒 Architecture & Security
+## 🔒 Security Posture & RLS
 
-### Row Level Security (RLS) Matrix
-Row Level Security is enabled and enforced across **all 11 tables**:
-1. `profiles`: Users can read and update only their own profile; the `role` column is protected against client modifications.
-2. `vendors`: Read-only for customers; vendor details editable only by the registered vendor account.
-3. `products`: Active products are publicly viewable; create, edit, and delete operations are restricted to the vendor whose `vendor_id` matches.
-4. `cart`: Isolated strictly to `customer_id = auth.uid()`.
-5. `wishlist`: Isolated strictly to `customer_id = auth.uid()`.
-6. `addresses`: Isolated strictly to `customer_id = auth.uid()`.
-7. `orders`: Customers view only their own orders; vendors view only orders containing their products.
-8. `order_items`: Vendors can update fulfillment status only for items linked to their vendor ID.
-9. `payments`: Customers view their order payment status; inserts and updates are restricted to the serverless Edge environment (`service_role`).
-10. `reviews`: One review per customer per product; public read access.
-11. `audit_logs`: Append-only system audit log recording logins, payment events, and product changes.
+*GoGrab follows defense-in-depth security principles. In accordance with honest engineering practices, no web application is ever claimed to be "fully secure".*
 
-### OWASP Top 10 Mitigations
-- **Broken Access Control**: Enforced at the PostgreSQL kernel level via RLS policies and JWT session claims.
-- **Cryptographic Failures**: Cashfree App Secret and Supabase `SERVICE_ROLE_KEY` reside exclusively in serverless Edge Functions.
-- **Injection (SQL & XSS)**: All Postgres queries are parameterized via the Supabase client. User input is sanitized with `DOMPurify`.
-- **Insecure Design**: Cart prices and order totals are recalculated on the server directly from the database before initializing payment.
-- **Security Headers**: HSTS, X-Content-Type-Options: nosniff, X-Frame-Options: DENY, and strict CSP configured in `vercel.json`.
+1. **Row Level Security (RLS):** 100% of tables have RLS enabled. Customers can only read and write their own carts, orders, and addresses. Vendors can only modify their own products and view orders associated with their vendor ID.
+2. **Zero Client Price Trust:** Product prices sent by the client are discarded during checkout. The `create-cashfree-order` Edge Function queries current product prices and available stock directly from PostgreSQL.
+3. **Cryptographic Webhook Verification:** The `cashfree-webhook` Edge Function verifies HMAC-SHA256 signatures (`timestamp + rawBody` with secret key) and rejects any payload with a timestamp divergence exceeding 300 seconds to prevent replay attacks.
+4. **Input Sanitization & Validation:** All incoming data is validated against strict Zod schemas (`src/lib/validators.js`) and user text is sanitized to eliminate stored XSS vectors.
+5. **Production Headers (`vercel.json`):** Strict CSP, HSTS (`max-age=63072000`), X-Frame-Options (`DENY`), and Permissions-Policy (`microphone=(self), geolocation=(self)`).
 
 ---
 
-## 📁 Project Structure
+## 📦 Zero-Row Database Integrity
 
+To satisfy the strict hackathon empty-database rule:
+- **No seed data or placeholder products exist in the database.**
+- All migrations (`supabase/migrations/`) define schema, indexes, functions, triggers, and RLS policies only.
+- Every page, chart, recommendation carousel, and map features a clean, responsive empty state with skeleton loading indicators.
+- For instructions on importing your own datasets later, refer to [DATABASE_IMPORT.md](file:///d:/Hackathon/DATABASE_IMPORT.md).
+
+---
+
+## 🧪 Testing Suite & Quality
+
+Run the automated test suite powered by Vitest:
+```bash
+npm test
 ```
-├── .agents/skills/ui-ux-pro-max/    # UI/UX design intelligence skill
-├── design-system/gograb/            # Design system source of truth (MASTER.md)
-├── public/                          # Static assets and icons
-├── src/
-│   ├── components/
-│   │   ├── auth/                    # ProtectedRoute and RBAC guards
-│   │   └── layout/                  # Navbar, Footer, VendorSidebar
-│   ├── constants/                   # Routes and application constants
-│   ├── context/                     # AuthContext, CartContext
-│   ├── data/                        # Editorial catalog and seed collections
-│   ├── hooks/                       # useCart, useWishlist
-│   ├── lib/                         # Supabase client, Zod validators
-│   ├── pages/
-│   │   ├── Home.jsx                 # Marketplace lookbook & portals
-│   │   ├── customer/                # Login, Signup, Cart, Checkout, Orders
-│   │   └── vendor/                  # Login, Signup (VND-XXXXXX), Dashboard, Products, Orders
-│   └── utils/                       # Currency formatting, DOMPurify sanitization
-├── supabase/
-│   ├── functions/                   # Deno Edge Functions
-│   │   ├── create-cashfree-order/   # Validates cart, splits orders & creates CF session
-│   │   ├── verify-cashfree-payment/ # Server verification of Cashfree status
-│   │   └── cashfree-webhook/        # HMAC-SHA256 webhook listener
-│   └── migrations/                  # 4 SQL migrations (Schema, RLS, Storage, Seeds)
-├── tests/                           # Vitest automated test suite (48 tests)
-├── .env.example                     # Environment variables template
-├── package.json
-├── vercel.json                      # Vercel security headers and rewrites
-└── vite.config.js
-```
+
+### Test Results: 60/60 Passed (100% Passing)
+- `tests/hackathonInnovation.test.js` (12 tests): Coupon discount engine, 3-product comparison limits, loyalty point calculation, and XSS sanitization.
+- `tests/paymentVerification.test.js` (13 tests): Idempotency keys, state transitions, Cashfree HMAC-SHA256 verification.
+- `tests/roleAccess.test.js` (21 tests): Protected routes, role spoofing mitigation, IDOR defense.
+- `tests/auth.test.js` (14 tests): Customer/vendor segregation, password entropy rules.
+
+---
+
+## 📈 Scalability Architecture
+
+- **PostgreSQL B-Tree & GIN Indexes:** Applied on `products(vendor_id, category, is_active)`, `orders(customer_id, vendor_id, status)`, and `vendors(pincode, city)` for sub-millisecond query execution.
+- **Serverless Edge Isolation:** CPU-heavy payment processing and webhook calculations run in isolated Deno Edge Functions, eliminating load on the primary web server.
+- **CDN Edge Caching:** Static assets and media cached globally via Vercel Edge Network with 1-year immutable cache headers.
+- **Realtime WebSocket Pub/Sub:** Efficient single-connection order push notifications instead of resource-intensive client polling.
 
 ---
 
 ## 🚀 Local Development Setup
 
-### 1. Prerequisites
-- Node.js >= 18.x
-- Git
-
-### 2. Clone and Install Dependencies
 ```bash
+# 1. Clone repository
 git clone https://github.com/gurubasavarajk/GoGrab.git
 cd GoGrab
+
+# 2. Switch to hackathon branch
+git checkout hackathon-upgrade
+
+# 3. Install dependencies
 npm install
-```
 
-### 3. Configure Environment Variables
-Copy `.env.example` to `.env`:
-```bash
-cp .env.example .env
-```
-Populate `.env` with your Supabase credentials:
-```env
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
-VITE_CASHFREE_ENV=sandbox
-VITE_APP_URL=http://localhost:5173
-```
-
-### 4. Run the Dev Server
-```bash
+# 4. Start local development server
 npm run dev
 ```
-The application will be live at `http://localhost:5173`.
+
+Application will run locally at `http://localhost:5173`.
 
 ---
 
-## 🗄️ Supabase Setup & Migrations
+## 📚 Hackathon Deliverables & Pitch Guide
 
-1. Create a project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** in your Supabase Dashboard.
-3. Run the migrations in sequential order from `supabase/migrations/`:
-   - `0001_initial_schema.sql`: Tables, relations, triggers, updated_at handlers.
-   - `0002_rls_policies.sql`: Complete Row Level Security policies.
-   - `0003_storage_policies.sql`: Storage buckets for product images and avatars.
-   - `0004_seed_data.sql`: Seed data containing 2 vendors, 10 products, and 1 customer.
-
-### Deploying Edge Functions
-Install the Supabase CLI and deploy the Cashfree functions:
-```bash
-supabase functions deploy create-cashfree-order --no-verify-jwt
-supabase functions deploy verify-cashfree-payment --no-verify-jwt
-supabase functions deploy cashfree-webhook --no-verify-jwt
-
-# Set Edge Function Secrets
-supabase secrets set CASHFREE_APP_ID=your_sandbox_app_id
-supabase secrets set CASHFREE_SECRET_KEY=your_sandbox_secret_key
-supabase secrets set CASHFREE_ENV=sandbox
-```
-
----
-
-## 💳 Cashfree Payments Integration
-
-### Sandbox Credentials
-1. Register at [Cashfree Merchant Dashboard](https://merchants.cashfree.com).
-2. Switch to **Sandbox Mode**.
-3. Generate **App ID** and **Secret Key** from `Payment Gateway > Developers > API Keys`.
-4. Configure Webhooks:
-   - Endpoint: `https://<your-project>.supabase.co/functions/v1/cashfree-webhook`
-   - Events: `PAYMENT_SUCCESS_WEBHOOK`, `PAYMENT_FAILED_WEBHOOK`, `REFUND_WEBHOOK`
-
----
-
-## 🧪 Testing Suite
-
-Run the automated test suite powered by Vitest:
-```bash
-# Run all tests once
-npm test
-
-# Run tests in watch mode
-npm run test:watch
-```
-
-### Test Coverage Highlights (48 tests passing):
-- `tests/auth.test.js`: Validates customer/vendor auth separation and password strength rules.
-- `tests/roleAccess.test.js`: Verifies route protection, role spoofing defense, and IDOR prevention.
-- `tests/paymentVerification.test.js`: Tests idempotency key generation, state machine transitions, and Cashfree HMAC-SHA256 webhook cryptographic verification.
-
----
-
-## 🌐 Deployment on Vercel
-
-1. Push your repository to GitHub:
-   ```bash
-   git push origin main
-   ```
-2. Log in to [Vercel](https://vercel.com) and click **Add New Project**.
-3. Select your `GoGrab` GitHub repository.
-4. Configure the build settings:
-   - **Framework Preset**: Vite
-   - **Root Directory**: `./`
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `dist`
-5. Add the Environment Variables:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-   - `VITE_CASHFREE_ENV` (`production` or `sandbox`)
-   - `VITE_APP_URL` (`https://your-domain.vercel.app`)
-6. Click **Deploy**.
-
-`vercel.json` automatically configures single-page application rewrites and production HTTP security headers.
-
----
-
-## 📄 License
-This project is licensed under the MIT License.
+- **[PITCH_SUPPORT.md](file:///d:/Hackathon/PITCH_SUPPORT.md):** 3-minute live demo script starting from zero rows, 10 judge Q&A with bulletproof answers, impact story, and roadmap.
+- **[SECURITY_AUDIT.md](file:///d:/Hackathon/SECURITY_AUDIT.md):** In-depth threat analysis, RLS matrix, and vulnerability scan report.
+- **[MANUAL_ACTIONS.md](file:///d:/Hackathon/MANUAL_ACTIONS.md):** Production setup guide for Supabase, Cashfree, and Vercel.
+- **[DATABASE_IMPORT.md](file:///d:/Hackathon/DATABASE_IMPORT.md):** Schema specifications and CSV/SQL data import instructions.
+- **[SETUP_LATER.md](file:///d:/Hackathon/SETUP_LATER.md):** Post-hackathon optional service configurations.

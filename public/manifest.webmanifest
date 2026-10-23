@@ -1,0 +1,19 @@
+{
+  "name": "GoGrab — Digital Marketplace for Small Local Enterprises",
+  "short_name": "GoGrab",
+  "description": "Hyperlocal multi-vendor online shopping platform for verified neighborhood stores and artisans.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090a0f",
+  "theme_color": "#059669",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["shopping", "business", "finance"]
+}

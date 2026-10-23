@@ -11,6 +11,9 @@ import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
 import EmptyState from '@/components/common/EmptyState'
 import { Skeleton } from '@/components/common/Skeleton'
+import SellerAnalytics from '@/components/vendor/SellerAnalytics'
+import ShopkeeperOnboarding from '@/components/vendor/ShopkeeperOnboarding'
+import CouponManager from '@/components/vendor/CouponManager'
 
 export default function VendorDashboard() {
   const { user, profile } = useAuth()
@@ -232,6 +235,15 @@ export default function VendorDashboard() {
                 </div>
               )}
             </div>
+
+            {/* ── 3-Step Local Enterprise Launchpad & Counter QR Standee ── */}
+            <ShopkeeperOnboarding vendorData={vendorData} productsCount={products.length} />
+
+            {/* ── Recharts Seller Performance Analytics Dashboard ── */}
+            <SellerAnalytics orders={orders} products={products} />
+
+            {/* ── Vendor Promotional Coupon Manager ── */}
+            <CouponManager vendorId={vendorData?.id} />
 
           </main>
 

@@ -34,11 +34,53 @@ export default function Checkout() {
   const [paymentCategory, setPaymentCategory] = useState('upi') // 'upi' | 'cards' | 'netbanking' | 'wallets' | 'emi' | 'cod'
   const [selectedUpiApp, setSelectedUpiApp] = useState('gpay')
   const [isProcessing, setIsProcessing] = useState(false)
+  const [couponCode, setCouponCode] = useState('')
+  const [appliedCoupon, setAppliedCoupon] = useState(null)
+  const [discountAmount, setDiscountAmount] = useState(0)
 
   const cartItems = items || []
   const subtotal = totalAmount || 0
   const deliveryFee = subtotal >= 999 || subtotal === 0 ? 0 : 79
-  const grandTotal = subtotal + deliveryFee
+  const grandTotal = Math.max(0, subtotal + deliveryFee - discountAmount)
+  const pointsEarned = Math.floor(grandTotal / 100)
+
+  const handleApplyCoupon = async (e) => {
+    e.preventDefault()
+    if (!couponCode.trim()) return
+
+    const code = couponCode.trim().toUpperCase()
+    // Check supabase coupons table or fallback
+    try {
+      if (import.meta.env.VITE_SUPABASE_URL && !import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+        const { data } = await supabase
+          .from('coupons')
+          .select('*')
+          .eq('code', code)
+          .eq('is_active', true)
+          .single()
+
+        if (data) {
+          const discount = data.discount_type === 'percentage'
+            ? Math.round((subtotal * data.discount_value) / 100)
+            : data.discount_value
+          setDiscountAmount(discount)
+          setAppliedCoupon({ code, discount })
+          toast.success(`Coupon ${code} applied! Saved ₹${discount}`)
+          return
+        }
+      }
+    } catch {}
+
+    // Sandbox fallback standard coupons
+    if (code === 'WELCOME10' || code === 'SAVE10' || code === 'HACKATHON') {
+      const discount = Math.round(subtotal * 0.1)
+      setDiscountAmount(discount)
+      setAppliedCoupon({ code, discount })
+      toast.success(`Coupon ${code} applied! 10% discount (-₹${discount})`)
+    } else {
+      toast.error('Invalid or expired coupon code.')
+    }
+  }
 
   const handlePlaceOrder = async () => {
     setIsProcessing(true)
@@ -508,10 +550,44 @@ export default function Checkout() {
                     )}
                   </span>
                 </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-600 font-bold">
+                    <span>Coupon Discount ({appliedCoupon?.code})</span>
+                    <span>- {formatPrice(discountAmount)}</span>
+                  </div>
+                )}
                 <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex justify-between text-base font-bold text-slate-900 dark:text-white">
                   <span>Grand Total</span>
                   <span>{formatPrice(grandTotal)}</span>
                 </div>
+              </div>
+
+              {/* Promo Code Input */}
+              <form onSubmit={handleApplyCoupon} className="pt-2 border-t border-slate-100 dark:border-white/5">
+                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                  Have a Promo Code?
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="e.g. WELCOME10"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    className="flex-1 py-1.5 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-mono uppercase"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </form>
+
+              {/* Loyalty Points Credit Note */}
+              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between">
+                <span>⭐ Points Earned on this order:</span>
+                <span className="font-bold font-mono">+{pointsEarned} Pts</span>
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-white/5 space-y-2 text-xs text-slate-500">

@@ -22,6 +22,29 @@ export default function VendorOrders() {
     fetchOrders()
   }, [user])
 
+  // Realtime subscription for incoming vendor orders
+  useEffect(() => {
+    if (!user || !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+      return
+    }
+
+    const channel = supabase
+      .channel('vendor-live-incoming-orders')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'orders' },
+        (payload) => {
+          toast.success(`🔔 New Customer Order Received! #${payload.new?.id?.slice(0, 8)}`, { duration: 5000 })
+          fetchOrders()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [user])
+
   const fetchOrders = async () => {
     setLoading(true)
     try {

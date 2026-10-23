@@ -1,5 +1,6 @@
 export const ROUTES = {
   HOME: '/',
+  LOCAL_SHOPS: '/shops',
 
   // Customer
   CUSTOMER_LOGIN:    '/customer/login',
@@ -25,4 +26,7 @@ export const ROUTES = {
   VENDOR_ADD_PRODUCT: '/vendor/products/add',
   VENDOR_EDIT_PRODUCT: '/vendor/products/:id/edit',
   VENDOR_ORDERS:     '/vendor/orders',
+
+  // Admin
+  ADMIN_VERIFICATIONS: '/admin/verifications',
 }

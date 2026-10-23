@@ -10,14 +10,41 @@ import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
 import EmptyState from '@/components/common/EmptyState'
 import { Skeleton } from '@/components/common/Skeleton'
+import InvoiceModal from '@/components/orders/InvoiceModal'
+import toast from 'react-hot-toast'
 
 export default function OrderHistory() {
   const { user } = useAuth()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState(null)
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false)
 
   useEffect(() => {
     fetchOrders()
+  }, [user])
+
+  // Realtime subscription for live order status updates
+  useEffect(() => {
+    if (!user || !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+      return
+    }
+
+    const channel = supabase
+      .channel('customer-live-orders')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'orders', filter: `customer_id=eq.${user.id}` },
+        (payload) => {
+          toast.success(`📦 Order status updated: ${payload.new?.status?.toUpperCase()}`)
+          fetchOrders()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [user])
 
   const fetchOrders = async () => {
@@ -163,7 +190,7 @@ export default function OrderHistory() {
                             {badge.label}
                           </span>
                           <Link
-                            to={`/orders/${order.id}`}
+                            to={ROUTES.ORDER_TRACKING.replace(':id', order.id)}
                             className="text-emerald-600 font-semibold hover:underline flex items-center gap-1"
                           >
                             <span>Track</span>
@@ -196,11 +223,23 @@ export default function OrderHistory() {
                         ))}
                       </div>
 
-                      {/* Order Footer & Timeline status */}
+                      {/* Order Footer & Timeline status & Invoice Download */}
                       <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                        <div className="flex items-center gap-2 text-slate-500">
-                          <Truck size={14} className="text-emerald-600" />
-                          <span>Status: {badge.label}</span>
+                        <div className="flex items-center gap-3 text-slate-500">
+                          <span className="inline-flex items-center gap-1">
+                            <Truck size={14} className="text-emerald-600" />
+                            <span>Status: {badge.label}</span>
+                          </span>
+                          <button
+                            onClick={() => {
+                              setSelectedInvoiceOrder(order)
+                              setInvoiceModalOpen(true)
+                            }}
+                            className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-emerald-600 font-semibold cursor-pointer border border-slate-200 dark:border-white/10 px-2.5 py-1 rounded-lg"
+                          >
+                            <Download size={12} />
+                            <span>GST Invoice</span>
+                          </button>
                         </div>
                         <div className="text-right">
                           <span className="text-slate-400 mr-2">Total Paid:</span>
@@ -217,6 +256,13 @@ export default function OrderHistory() {
           </main>
 
         </div>
+
+        {/* GST Invoice Modal */}
+        <InvoiceModal
+          order={selectedInvoiceOrder}
+          isOpen={invoiceModalOpen}
+          onClose={() => setInvoiceModalOpen(false)}
+        />
 
       </div>
     </div>

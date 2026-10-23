@@ -11,6 +11,8 @@ import { ROUTES } from '@/constants/routes'
 import ProductCard from '@/components/common/ProductCard'
 import EmptyState from '@/components/common/EmptyState'
 import { ProductGridSkeleton, Skeleton } from '@/components/common/Skeleton'
+import HomeLoginSection from '@/components/home/HomeLoginSection'
+import SmartRecommendations from '@/components/recommendations/SmartRecommendations'
 
 const CATEGORY_ITEMS = [
   { name: 'Electronics', icon: Smartphone, color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
@@ -188,7 +190,10 @@ export default function Home() {
           </div>
         </div>
 
-        {/* ── 2. Category Icon Row ── */}
+        {/* ── 2. Guest Welcome / Account Actions Strip ── */}
+        <HomeLoginSection />
+
+        {/* ── 3. Category Icon Row ── */}
         <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-xs">
           <div className="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-8 gap-3 sm:gap-4 text-center">
             {CATEGORY_ITEMS.map((cat) => {
@@ -277,7 +282,10 @@ export default function Home() {
           </div>
         )}
 
-        {/* ── 4. Main Product Catalog Section with Sidebar Filters & Sorting ── */}
+        {/* ── 4. Smart AI-Style Recommendations Engine ── */}
+        <SmartRecommendations type="for_you" />
+
+        {/* ── 5. Main Product Catalog Section with Sidebar Filters & Sorting ── */}
         <div id="all-products" className="pt-2">
           {/* Header Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10 mb-6">

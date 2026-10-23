@@ -2,6 +2,9 @@ import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider } from '@/context/AuthContext'
+import { LanguageProvider } from '@/context/LanguageContext'
+import { CompareProvider } from '@/context/CompareContext'
+import CompareDrawer from '@/components/comparison/CompareDrawer'
 import { ProtectedRoute, GuestRoute } from '@/components/auth/ProtectedRoute'
 import { ROUTES } from '@/constants/routes'
 import Navbar from '@/components/layout/Navbar'
@@ -9,6 +12,7 @@ import Footer from '@/components/layout/Footer'
 
 // ── Lazy-loaded pages ──────────────────────────────────────────
 const Home            = lazy(() => import('@/pages/Home'))
+const LocalShops      = lazy(() => import('@/pages/customer/LocalShops'))
 
 // Customer auth
 const CustomerLogin   = lazy(() => import('@/pages/customer/Login'))
@@ -17,6 +21,13 @@ const CustomerSignup  = lazy(() => import('@/pages/customer/Signup'))
 // Vendor auth
 const VendorLogin     = lazy(() => import('@/pages/vendor/Login'))
 const VendorSignup    = lazy(() => import('@/pages/vendor/Signup'))
+
+// Universal auth recovery
+const ForgotPassword  = lazy(() => import('@/pages/auth/ForgotPassword'))
+const ResetPassword   = lazy(() => import('@/pages/auth/ResetPassword'))
+
+// Admin trust & safety
+const AdminVerifications = lazy(() => import('@/pages/admin/Verifications'))
 
 // Customer pages (lazy — loaded on demand)
 const ProductDetail   = lazy(() => import('@/pages/customer/ProductDetail'))
@@ -51,8 +62,11 @@ function PageLoader() {
 function PublicLayout({ children }) {
   return (
     <>
+      <a href="#main-content" className="skip-to-content">
+        Skip to main content
+      </a>
       <Navbar />
-      <main>{children}</main>
+      <main id="main-content">{children}</main>
       <Footer />
     </>
   )
@@ -67,12 +81,17 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Suspense fallback={<PageLoader />}>
-          <Routes>
+        <LanguageProvider>
+          <CompareProvider>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
 
             {/* ── Public Routes ── */}
             <Route path={ROUTES.HOME} element={
               <PublicLayout><Home /></PublicLayout>
+            } />
+            <Route path={ROUTES.LOCAL_SHOPS} element={
+              <PublicLayout><LocalShops /></PublicLayout>
             } />
             <Route path={ROUTES.PRODUCT_DETAIL} element={
               <PublicLayout><ProductDetail /></PublicLayout>
@@ -85,6 +104,12 @@ export default function App() {
             <Route path={ROUTES.CUSTOMER_SIGNUP} element={
               <AuthLayout><GuestRoute><CustomerSignup /></GuestRoute></AuthLayout>
             } />
+            <Route path={ROUTES.CUSTOMER_FORGOT} element={
+              <AuthLayout><GuestRoute><ForgotPassword /></GuestRoute></AuthLayout>
+            } />
+            <Route path={ROUTES.CUSTOMER_RESET} element={
+              <AuthLayout><ResetPassword /></AuthLayout>
+            } />
 
             {/* ── Vendor Auth (Guest-only) ── */}
             <Route path={ROUTES.VENDOR_LOGIN} element={
@@ -92,6 +117,17 @@ export default function App() {
             } />
             <Route path={ROUTES.VENDOR_SIGNUP} element={
               <AuthLayout><GuestRoute><VendorSignup /></GuestRoute></AuthLayout>
+            } />
+            <Route path={ROUTES.VENDOR_FORGOT} element={
+              <AuthLayout><GuestRoute><ForgotPassword /></GuestRoute></AuthLayout>
+            } />
+            <Route path={ROUTES.VENDOR_RESET} element={
+              <AuthLayout><ResetPassword /></AuthLayout>
+            } />
+
+            {/* ── Admin Trust & Safety ── */}
+            <Route path={ROUTES.ADMIN_VERIFICATIONS} element={
+              <PublicLayout><AdminVerifications /></PublicLayout>
             } />
 
             {/* ── Customer Protected Routes ── */}
@@ -173,6 +209,11 @@ export default function App() {
             } />
           </Routes>
         </Suspense>
+
+          {/* ── Floating Comparison Drawer ── */}
+          <CompareDrawer />
+        </CompareProvider>
+      </LanguageProvider>
 
         {/* ── Global Toast Notifications ── */}
         <Toaster

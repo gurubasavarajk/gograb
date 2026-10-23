@@ -1,22 +1,46 @@
-import { useState, useEffect } from 'react'
-import { useParams, Link } from 'react-router-dom'
 import {
   Truck, CheckCircle2, Clock, MapPin, Package, ArrowLeft,
-  ShieldCheck, AlertCircle, Phone
+  ShieldCheck, AlertCircle, Phone, Download, RefreshCw
 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
 import EmptyState from '@/components/common/EmptyState'
 import { Skeleton } from '@/components/common/Skeleton'
+import InvoiceModal from '@/components/orders/InvoiceModal'
+import toast from 'react-hot-toast'
 
 export default function OrderTracking() {
   const { id } = useParams()
   const [order, setOrder] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [invoiceOpen, setInvoiceOpen] = useState(false)
 
   useEffect(() => {
     fetchOrder()
+  }, [id])
+
+  // Realtime subscription for live status changes
+  useEffect(() => {
+    if (!id || !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+      return
+    }
+
+    const channel = supabase
+      .channel(`order-track-${id}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${id}` },
+        (payload) => {
+          toast.success(`⚡ Order updated in real-time: ${payload.new?.status?.toUpperCase()}`)
+          setOrder((prev) => (prev ? { ...prev, ...payload.new } : prev))
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [id])
 
   const fetchOrder = async () => {
@@ -88,19 +112,28 @@ export default function OrderTracking() {
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
 
         {/* ── Page Header ── */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-200 dark:border-white/10">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
               Order Tracking: #{order.order_number || order.id?.slice(0, 8)}
             </h1>
             <p className="text-xs text-slate-500">Live delivery milestone timeline</p>
           </div>
-          <Link
-            to={ROUTES.ORDER_HISTORY}
-            className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
-          >
-            <ArrowLeft size={14} /> Back to Orders
-          </Link>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setInvoiceOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+            >
+              <Download size={13} />
+              <span>Download Tax Invoice</span>
+            </button>
+            <Link
+              to={ROUTES.ORDER_HISTORY}
+              className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 flex items-center gap-1"
+            >
+              <ArrowLeft size={14} /> Back to Orders
+            </Link>
+          </div>
         </div>
 
         {/* ── Stepper Milestone Timeline ── */}
@@ -162,6 +195,13 @@ export default function OrderTracking() {
             </div>
           </div>
         </div>
+
+        {/* GST Tax Invoice Modal */}
+        <InvoiceModal
+          order={order}
+          isOpen={invoiceOpen}
+          onClose={() => setInvoiceOpen(false)}
+        />
 
       </div>
     </div>

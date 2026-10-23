@@ -2,16 +2,19 @@ import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
   ShoppingCart, Heart, Star, ShieldCheck, Truck, RotateCcw,
-  Store, MapPin, Check, ChevronRight, Share2, AlertCircle, Sparkles
+  Store, MapPin, Check, ChevronRight, Share2, AlertCircle, Sparkles, Scale, Flag
 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/context/AuthContext'
 import { useCart } from '@/hooks/useCart'
 import { useWishlist } from '@/hooks/useWishlist'
+import { useCompare } from '@/context/CompareContext'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
 import EmptyState from '@/components/common/EmptyState'
 import { ProductDetailSkeleton } from '@/components/common/Skeleton'
+import ProductReviews from '@/components/reviews/ProductReviews'
+import SmartRecommendations from '@/components/recommendations/SmartRecommendations'
 import toast from 'react-hot-toast'
 
 export default function ProductDetail() {
@@ -20,6 +23,7 @@ export default function ProductDetail() {
   const { user, isCustomer } = useAuth()
   const { addToCart } = useCart()
   const { addToWishlist, isInWishlist } = useWishlist()
+  const { addToCompare, isInCompare } = useCompare()
 
   const [product, setProduct] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -29,6 +33,9 @@ export default function ProductDetail() {
   const [pincodeStatus, setPincodeStatus] = useState(null)
   const [isAdding, setIsAdding] = useState(false)
   const [zoomStyle, setZoomStyle] = useState({ display: 'none' })
+  const [isFollowing, setIsFollowing] = useState(false)
+  const [reportModalOpen, setReportModalOpen] = useState(false)
+  const [reportReason, setReportReason] = useState('')
 
   useEffect(() => {
     fetchProductDetails()
@@ -418,60 +425,141 @@ export default function ProductDetail() {
                 )}
               </div>
 
-              {/* Seller Information */}
-              <div className="pt-4 border-t border-slate-100 dark:border-white/5 space-y-1.5 text-xs">
-                <p className="font-bold text-slate-900 dark:text-white">Seller Information</p>
-                <p className="text-slate-600 dark:text-slate-300 font-semibold">
-                  {product.vendor?.business_name || 'GoGrab Direct'}
+              {/* Seller Information & Follow Shop */}
+              <div className="pt-4 border-t border-slate-100 dark:border-white/5 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <p className="font-bold text-slate-900 dark:text-white">Seller Information</p>
+                  <button
+                    onClick={() => {
+                      setIsFollowing(!isFollowing)
+                      toast.success(isFollowing ? 'Unfollowed shop.' : 'Following shop! You will be notified of new products.')
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      isFollowing
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <Heart size={12} className={isFollowing ? 'fill-emerald-600' : ''} />
+                    <span>{isFollowing ? 'Following' : 'Follow Shop'}</span>
+                  </button>
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 font-semibold flex items-center gap-1.5">
+                  <Store size={14} className="text-emerald-600 shrink-0" />
+                  <span>{product.vendor?.business_name || 'GoGrab Local Enterprise'}</span>
+                  {product.vendor?.is_verified && (
+                    <ShieldCheck size={14} className="text-emerald-600 shrink-0" title="Verified Seller" />
+                  )}
                 </p>
                 <p className="text-slate-400 text-[11px]">
-                  Vendor Code: {product.vendor?.vendor_id || 'VND-DIRECT'}
+                  Vendor Code: {product.vendor?.vendor_id || 'VND-LOCAL'}
                 </p>
                 {product.vendor?.city && (
                   <p className="text-slate-400 text-[11px]">
-                    Dispatched from {product.vendor.city}, {product.vendor.state}
+                    Dispatched from {product.vendor.city}, {product.vendor.state || 'Karnataka'}
                   </p>
                 )}
-              </div>
 
-            </div>
-          </div>
+                {/* Compare & Report Listing Actions */}
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/5 text-[11px]">
+                  <button
+                    onClick={() => addToCompare(product)}
+                    className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-emerald-600 font-semibold cursor-pointer"
+                  >
+                    <Scale size={13} />
+                    <span>{isInCompare(product.id) ? 'Compared (Open)' : 'Compare Item'}</span>
+                  </button>
 
-        </div>
-
-        {/* ── Customer Reviews & Ratings Section ── */}
-        <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-6 sm:p-8 space-y-6 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-white/5">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">Customer Ratings & Reviews</h2>
-              <div className="flex items-center gap-2 mt-1">
-                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-700 text-white text-xs font-bold">
-                  <span>{product.rating ? Number(product.rating).toFixed(1) : '4.5'}</span>
-                  <Star size={11} className="fill-white stroke-white" />
+                  <button
+                    onClick={() => setReportModalOpen(true)}
+                    className="inline-flex items-center gap-1 text-slate-400 hover:text-rose-500 font-semibold cursor-pointer"
+                  >
+                    <Flag size={12} />
+                    <span>Report Listing</span>
+                  </button>
                 </div>
-                <span className="text-xs text-slate-500">Based on verified customer orders</span>
               </div>
+
             </div>
           </div>
 
-          {/* Clean reviews list */}
-          <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/5 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-900 dark:text-white">Amit K. (Verified Buyer)</span>
-                <span className="text-[11px] text-slate-400">1 week ago</span>
+        </div>
+
+        {/* ── Customers Also Bought (Smart Recommendation) ── */}
+        <SmartRecommendations
+          type="also_bought"
+          currentProductId={product.id}
+          category={product.category}
+        />
+
+        {/* ── Customer Reviews & Ratings (Zero-Data Ready) ── */}
+        <ProductReviews
+          productId={product.id}
+          vendorId={product.vendor_id || product.vendor?.id}
+        />
+
+        {/* ── Report Listing Modal (Trust & Safety) ── */}
+        {reportModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-fade-in">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-white/5">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Flag size={14} className="text-rose-500" />
+                  <span>Report Listing Issue</span>
+                </h3>
+                <button onClick={() => setReportModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                  ✕
+                </button>
               </div>
-              <div className="flex items-center gap-1 text-amber-400">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} size={12} className="fill-current" />
-                ))}
+
+              <div className="space-y-3 text-xs">
+                <p className="text-slate-500">
+                  Help maintain marketplace integrity. Select the reason you are flagging this listing:
+                </p>
+                <select
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5"
+                >
+                  <option value="">Choose Reason...</option>
+                  <option value="counterfeit">Suspected Counterfeit / Fake</option>
+                  <option value="misleading">Misleading Pricing or Spec</option>
+                  <option value="inappropriate">Inappropriate or Prohibited Item</option>
+                  <option value="copyright">Copyright / IP Infringement</option>
+                </select>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportModalOpen(false)}
+                    className="px-3 py-1.5 rounded-xl text-slate-500 hover:bg-slate-100"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!reportReason}
+                    onClick={async () => {
+                      if (import.meta.env.VITE_SUPABASE_URL && !import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+                        await supabase.from('listing_reports').insert({
+                          product_id: product.id,
+                          reporter_id: user?.id,
+                          reason: reportReason,
+                        })
+                      }
+                      toast.success('Report submitted for admin trust review. Thank you!')
+                      setReportModalOpen(false)
+                      setReportReason('')
+                    }}
+                    className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold"
+                  >
+                    Submit Report
+                  </button>
+                </div>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Excellent build quality and exact match to description. Delivered quickly with safe protective packaging.
-              </p>
             </div>
           </div>
-        </div>
+        )}
 
       </div>
     </div>

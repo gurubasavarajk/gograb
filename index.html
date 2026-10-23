@@ -20,7 +20,23 @@
     <!-- Content Security Policy (tightened in production via Vercel headers) -->
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
 
+    <!-- PWA Manifest & App Meta -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="GoGrab" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+
     <title>GoGrab — The Local Atelier & Multi-Vendor Marketplace</title>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(err => {
+            console.debug('Service Worker registration failed:', err);
+          });
+        });
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

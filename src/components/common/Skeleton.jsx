@@ -87,3 +87,23 @@ export function TableRowSkeleton({ cols = 5 }) {
     </tr>
   )
 }
+
+export function TableSkeleton({ rows = 5, cols = 5 }) {
+  return (
+    <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden p-4 space-y-3">
+      <div className="flex gap-4 mb-4">
+        {Array.from({ length: cols }).map((_, i) => (
+          <Skeleton key={i} className="h-5 w-24 rounded" />
+        ))}
+      </div>
+      {Array.from({ length: rows }).map((_, r) => (
+        <div key={r} className="flex gap-4 py-3 border-t border-slate-100 dark:border-white/5">
+          {Array.from({ length: cols }).map((_, c) => (
+            <Skeleton key={c} className="h-4 w-full rounded" />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
