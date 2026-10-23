@@ -68,6 +68,12 @@ export default function Home() {
   const fetchProducts = async () => {
     setLoading(true)
     try {
+      if (!import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+        setProducts([])
+        setLoading(false)
+        return
+      }
+
       let query = supabase
         .from('products')
         .select('*, vendor:vendors(vendor_id, business_name, owner_name, address)')

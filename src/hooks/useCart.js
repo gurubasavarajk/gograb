@@ -10,6 +10,11 @@ export function useCart() {
   const fetchCart = useCallback(async () => {
     if (!user || !isCustomer) return
     setLoading(true)
+    if (!import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+      setItems([])
+      setLoading(false)
+      return
+    }
     const { data, error } = await supabase
       .from('cart')
       .select('*, product:products(id, name, price, images, stock, is_active, vendor:vendors(business_name))')

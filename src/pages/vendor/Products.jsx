@@ -32,6 +32,12 @@ export default function VendorProducts() {
         return
       }
 
+      if (!import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+        setProducts([])
+        setLoading(false)
+        return
+      }
+
       const { data: vData } = await supabase
         .from('vendors')
         .select('*')

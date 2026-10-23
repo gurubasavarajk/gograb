@@ -23,7 +23,7 @@ export default function OrderHistory() {
   const fetchOrders = async () => {
     setLoading(true)
     try {
-      if (!user) {
+      if (!user || !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
         setOrders([])
         setLoading(false)
         return

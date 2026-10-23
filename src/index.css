@@ -12,21 +12,27 @@
   --color-brand:        #059669;
   --color-brand-dark:   #047857;
   --color-brand-orange: #ea580c;
-  --color-bg:           #090a0f;
-  --color-surface:      #0e111a;
-  --color-card:         #141724;
-  --color-border:       rgba(255, 255, 255, 0.08);
+  --color-bg:           #f8fafc;
+  --color-surface:      #ffffff;
+  --color-card:         #ffffff;
+  --color-border:       #e2e8f0;
   --color-border-warm:  rgba(5, 150, 105, 0.25);
-  --color-gold:         #d4af37;
-  --color-gold-light:   #f6e7bc;
   --color-muted:        #64748b;
-  --color-text:         #f8fafc;
-  --color-text-muted:   #94a3b8;
-  --color-parchment:    #fdfbf7;
+  --color-text:         #0f172a;
+  --color-text-muted:   #64748b;
   --radius-card:        0.75rem;
   --transition-fast:    150ms ease;
   --transition-base:    250ms ease;
   --transition-slow:    400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark {
+  --color-bg:           #090a0f;
+  --color-surface:      #0e111a;
+  --color-card:         #141724;
+  --color-border:       rgba(255, 255, 255, 0.08);
+  --color-text:         #f8fafc;
+  --color-text-muted:   #94a3b8;
 }
 
 /* ─── Base Reset ───────────────────────────────────────────────── */
@@ -38,7 +44,7 @@ html {
 }
 
 body {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Nunito Sans', 'Inter', system-ui, sans-serif;
   background-color: var(--color-bg);
   color: var(--color-text);
   line-height: 1.6;
@@ -49,10 +55,10 @@ body {
 
 /* ─── Typography ──────────────────────────────────────────────── */
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Outfit', system-ui, sans-serif;
+  font-family: 'Rubik', 'Outfit', system-ui, sans-serif;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
 a {

@@ -31,6 +31,13 @@ export default function VendorDashboard() {
         return
       }
 
+      if (!import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+        setProducts([])
+        setOrders([])
+        setLoading(false)
+        return
+      }
+
       // Fetch vendor record
       const { data: vData } = await supabase
         .from('vendors')
