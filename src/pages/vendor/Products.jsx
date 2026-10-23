@@ -1,231 +1,289 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Edit2, Trash2, Eye, EyeOff, Sparkles, ArrowLeft, Search } from 'lucide-react'
+import {
+  Plus, Edit2, Trash2, Eye, EyeOff, Search, Store,
+  Package, ClipboardList, Filter, ArrowUpRight
+} from 'lucide-react'
+import { supabase } from '@/lib/supabaseClient'
+import { useAuth } from '@/context/AuthContext'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
-import { EDITORIAL_PRODUCTS } from '@/data/editorialCatalog'
+import EmptyState from '@/components/common/EmptyState'
+import { TableRowSkeleton } from '@/components/common/Skeleton'
 import toast from 'react-hot-toast'
 
 export default function VendorProducts() {
-  const [products, setProducts] = useState(EDITORIAL_PRODUCTS.slice(0, 6))
-  const [filterCategory, setFilterCategory] = useState('All')
+  const { user } = useAuth()
+  const [products, setProducts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [vendorData, setVendorData] = useState(null)
   const [search, setSearch] = useState('')
+  const [filterCategory, setFilterCategory] = useState('All')
 
-  const handleToggleActive = (id) => {
-    setProducts(products.map(p => {
-      if (p.id === id) {
-        const nextState = !p.is_active
-        toast.success(`Piece #${id} ${nextState ? 'published to Lookbook' : 'hidden from public view'}`)
-        return { ...p, is_active: nextState }
+  useEffect(() => {
+    fetchVendorProducts()
+  }, [user])
+
+  const fetchVendorProducts = async () => {
+    setLoading(true)
+    try {
+      if (!user) {
+        setLoading(false)
+        return
       }
-      return p
-    }))
-  }
 
-  const handleUpdateStock = (id, delta) => {
-    setProducts(products.map(p => {
-      if (p.id === id) {
-        const nextStock = Math.max(0, (p.stock || 0) + delta)
-        return { ...p, stock: nextStock }
+      const { data: vData } = await supabase
+        .from('vendors')
+        .select('*')
+        .eq('profile_id', user.id)
+        .single()
+
+      if (vData) {
+        setVendorData(vData)
+        const { data: pData } = await supabase
+          .from('products')
+          .select('*')
+          .eq('vendor_id', vData.id)
+          .order('created_at', { ascending: false })
+
+        setProducts(pData || [])
       }
-      return p
-    }))
+    } catch {
+      // safe fallback
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const handleDelete = (id) => {
-    setProducts(products.filter(p => p.id !== id))
-    toast.success('Creation archived from atelier catalog')
+  const handleToggleActive = async (id, currentStatus) => {
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({ is_active: !currentStatus })
+        .eq('id', id)
+
+      if (!error) {
+        setProducts(products.map((p) => (p.id === id ? { ...p, is_active: !currentStatus } : p)))
+        toast.success(`Product ${!currentStatus ? 'activated on storefront' : 'hidden from public view'}`)
+      } else {
+        toast.error('Could not update status')
+      }
+    } catch {
+      toast.error('Update failed')
+    }
   }
 
-  const filtered = products.filter(p => {
+  const handleDelete = async (id) => {
+    if (!confirm('Are you sure you want to remove this product?')) return
+    try {
+      const { error } = await supabase.from('products').delete().eq('id', id)
+      if (!error) {
+        setProducts(products.filter((p) => p.id !== id))
+        toast.success('Product removed successfully')
+      }
+    } catch {
+      toast.error('Deletion failed')
+    }
+  }
+
+  const filtered = products.filter((p) => {
     const matchCat = filterCategory === 'All' || p.category === filterCategory
     const matchSearch = !search || p.name.toLowerCase().includes(search.toLowerCase())
     return matchCat && matchSearch
   })
 
   return (
-    <div className="min-h-screen pt-28 pb-24">
-      <div className="container max-w-7xl">
+    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
 
-        {/* ── Monograph Header ─────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/[0.08] mb-10">
+        {/* ── Page Header ── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
           <div>
-            <span className="editorial-badge editorial-badge-gold mb-2">
-              <Sparkles size={11} /> ATELIER INVENTORY DOSSIER
-            </span>
-            <h1 className="font-editorial text-3xl sm:text-5xl text-white font-normal">
-              Catalog Creations
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              Product Inventory
             </h1>
-            <p className="font-subserif italic text-slate-400 mt-1">
-              Active artisanal listings, inventory control, and crafting mode states.
-            </p>
+            <p className="text-xs text-slate-500">Manage catalog listings, pricing, and stock levels</p>
           </div>
-
-          <div className="flex items-center gap-3">
-            <Link
-              to={ROUTES.VENDOR_ADD_PRODUCT}
-              className="px-5 py-2.5 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 text-black font-mono text-xs uppercase tracking-wider font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-amber-500/10"
-            >
-              <Plus size={14} /> Add New Creation
-            </Link>
-            <Link
-              to={ROUTES.VENDOR_DASHBOARD}
-              className="text-xs font-mono uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-1.5"
-            >
-              <ArrowLeft size={13} /> Console
-            </Link>
-          </div>
+          <Link
+            to={ROUTES.VENDOR_ADD_PRODUCT}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-sm transition-all"
+          >
+            <Plus size={16} />
+            <span>Add Product</span>
+          </Link>
         </div>
 
-        {/* ── Filter Controls ──────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div className="relative flex-1 max-w-md">
-            <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-            <input
-              type="search"
-              placeholder="Filter by piece name..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-[#11131c] border border-white/10 rounded-full pl-9 pr-4 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-400/50"
-            />
-          </div>
+        {/* ── Vendor Layout with Left Navigation Sidebar ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
-          <div className="flex gap-2 overflow-x-auto text-xs font-mono">
-            {['All', 'Home & Living', 'Fashion', 'Electronics'].map(cat => (
-              <button
-                key={cat}
-                onClick={() => setFilterCategory(cat)}
-                className={`px-3 py-1.5 rounded-full transition-colors ${
-                  filterCategory === cat
-                    ? 'bg-amber-400 text-black font-semibold'
-                    : 'bg-white/[0.03] text-slate-400 hover:text-white border border-white/10'
-                }`}
+          {/* Left Sidebar Navigation (Col 3) */}
+          <aside className="lg:col-span-3">
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-1 shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-2">Vendor Portal</p>
+              <Link
+                to={ROUTES.VENDOR_DASHBOARD}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
               >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
+                <Store size={15} />
+                <span>Dashboard</span>
+              </Link>
+              <Link
+                to={ROUTES.VENDOR_PRODUCTS}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40"
+              >
+                <Package size={15} className="text-emerald-600" />
+                <span>Products ({products.length})</span>
+              </Link>
+              <Link
+                to={ROUTES.VENDOR_ORDERS}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <ClipboardList size={15} />
+                <span>Orders</span>
+              </Link>
+            </div>
+          </aside>
 
-        {/* ── Pieces Table ─────────────────────────────────────────── */}
-        <div className="rounded-2xl bg-[#0e1017] border border-white/10 overflow-hidden shadow-xl">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left font-mono text-xs">
-              <thead className="bg-[#12141f] border-b border-white/[0.08] text-slate-400 uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="py-4 px-6">Creation / Piece</th>
-                  <th className="py-4 px-6">Department</th>
-                  <th className="py-4 px-6">Inventory Architecture</th>
-                  <th className="py-4 px-6">Rate</th>
-                  <th className="py-4 px-6">State</th>
-                  <th className="py-4 px-6 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {filtered.map((product) => {
-                  const isMadeToOrder = product.inventory_mode === 'made_to_order'
-                  return (
-                    <tr key={product.id} className="hover:bg-white/[0.02] transition-colors">
-                      {/* Image & Title */}
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={product.images[0]}
-                            alt=""
-                            className="w-12 h-16 rounded-lg object-cover bg-black/40 border border-white/10 flex-shrink-0"
-                          />
-                          <div className="truncate max-w-[220px]">
-                            <span className="font-editorial text-base text-white block truncate">
-                              {product.name}
-                            </span>
-                            <span className="text-[10px] text-slate-500 font-mono">
-                              SKU: {product.id}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
+          {/* Main Table Content (Col 9) */}
+          <main className="lg:col-span-9 space-y-4">
 
-                      {/* Department */}
-                      <td className="py-4 px-6 text-slate-300">
-                        {product.category}
-                      </td>
+            {/* Filter Bar */}
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
+              <div className="relative w-full sm:w-64">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search products..."
+                  className="w-full py-1.5 pl-9 pr-3 rounded-lg border border-slate-200 dark:border-white/10 text-xs bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
+                />
+              </div>
 
-                      {/* Inventory Mode & Stock Modifier */}
-                      <td className="py-4 px-6">
-                        {isMadeToOrder ? (
-                          <span className="px-2.5 py-1 rounded bg-amber-400/10 border border-amber-400/30 text-amber-300 text-[10px] uppercase font-semibold">
-                            ✦ Made to Order ({product.crafting_days || 4}d)
-                          </span>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] uppercase font-semibold">
-                              Smart Stock
-                            </span>
-                            <div className="flex items-center border border-white/10 rounded px-1.5 py-0.5 bg-black/30">
-                              <button
-                                onClick={() => handleUpdateStock(product.id, -1)}
-                                className="text-slate-400 hover:text-white px-1"
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <select
+                  value={filterCategory}
+                  onChange={(e) => setFilterCategory(e.target.value)}
+                  className="py-1.5 px-3 rounded-lg border border-slate-200 dark:border-white/10 text-xs bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="All">All Categories</option>
+                  <option value="Electronics">Electronics</option>
+                  <option value="Fashion">Fashion</option>
+                  <option value="Home & Kitchen">Home & Kitchen</option>
+                  <option value="Beauty & Personal Care">Beauty & Personal Care</option>
+                  <option value="Books">Books</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Table or Empty State */}
+            {loading ? (
+              <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4">
+                <table className="w-full">
+                  <tbody>
+                    <TableRowSkeleton cols={5} />
+                    <TableRowSkeleton cols={5} />
+                    <TableRowSkeleton cols={5} />
+                  </tbody>
+                </table>
+              </div>
+            ) : products.length === 0 ? (
+              <EmptyState
+                icon={Package}
+                title="Add your first product"
+                description="You haven’t listed any products yet. Create your first product listing to start selling to customers nationwide."
+                actionLabel="Add Product Now"
+                actionLink={ROUTES.VENDOR_ADD_PRODUCT}
+              />
+            ) : filtered.length === 0 ? (
+              <EmptyState
+                icon={Search}
+                title="No matching products"
+                description="No products found matching your search query or category filter."
+                actionLabel="Clear Filters"
+                onAction={() => { setSearch(''); setFilterCategory('All'); }}
+              />
+            ) : (
+              <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 font-semibold uppercase">
+                      <tr>
+                        <th className="py-3 px-4">Product</th>
+                        <th className="py-3 px-4">Category</th>
+                        <th className="py-3 px-4">Price</th>
+                        <th className="py-3 px-4">Stock</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                      {filtered.map((prod) => (
+                        <tr key={prod.id} className="hover:bg-slate-50 dark:hover:bg-white/5">
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={prod.images?.[0] || prod.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=800'}
+                                alt=""
+                                className="w-10 h-10 rounded-lg object-cover bg-slate-100 shrink-0"
+                              />
+                              <Link
+                                to={`/products/${prod.id}`}
+                                className="font-semibold text-slate-900 dark:text-white hover:text-emerald-600 line-clamp-1 max-w-xs"
                               >
-                                -
-                              </button>
-                              <span className="w-6 text-center text-white font-bold">{product.stock}</span>
-                              <button
-                                onClick={() => handleUpdateStock(product.id, 1)}
-                                className="text-slate-400 hover:text-white px-1"
+                                {prod.name}
+                              </Link>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-slate-500">{prod.category || 'General'}</td>
+                          <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">{formatPrice(prod.price)}</td>
+                          <td className="py-3 px-4">
+                            <span className={prod.stock > 0 ? 'text-slate-800 dark:text-slate-200' : 'text-rose-500 font-bold'}>
+                              {prod.stock} units
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <button
+                              onClick={() => handleToggleActive(prod.id, prod.is_active)}
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                                prod.is_active
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
+                              }`}
+                            >
+                              {prod.is_active ? 'Active' : 'Draft'}
+                            </button>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <Link
+                                to={`/vendor/products/${prod.id}/edit`}
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-white/10"
+                                title="Edit Product"
                               >
-                                +
+                                <Edit2 size={14} />
+                              </Link>
+                              <button
+                                onClick={() => handleDelete(prod.id)}
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                                title="Delete"
+                              >
+                                <Trash2 size={14} />
                               </button>
                             </div>
-                          </div>
-                        )}
-                      </td>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
-                      {/* Price */}
-                      <td className="py-4 px-6 text-white font-semibold">
-                        {formatPrice(product.price)}
-                      </td>
+          </main>
 
-                      {/* Active State */}
-                      <td className="py-4 px-6">
-                        <button
-                          onClick={() => handleToggleActive(product.id)}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase font-semibold flex items-center gap-1 ${
-                            product.is_active
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : 'bg-slate-500/10 text-slate-400 border border-slate-500/20'
-                          }`}
-                        >
-                          {product.is_active ? <Eye size={10} /> : <EyeOff size={10} />}
-                          {product.is_active ? 'Live in Lookbook' : 'Hidden'}
-                        </button>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-4 px-6 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Link
-                            to={`/vendor/products/${product.id}/edit`}
-                            className="p-1.5 rounded hover:bg-white/10 text-slate-400 hover:text-amber-300 transition-colors"
-                            title="Edit Piece"
-                          >
-                            <Edit2 size={14} />
-                          </Link>
-                          <button
-                            onClick={() => handleDelete(product.id)}
-                            className="p-1.5 rounded hover:bg-rose-500/10 text-slate-400 hover:text-rose-400 transition-colors"
-                            title="Archive"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
         </div>
+
       </div>
     </div>
   )

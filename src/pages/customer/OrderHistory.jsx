@@ -1,197 +1,223 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Package, ChevronRight, Truck, CheckCircle2, Clock, Sparkles,
-  ArrowUpRight, Download, ArrowLeft, ShieldCheck
+  Package, ChevronRight, Truck, CheckCircle2, Clock,
+  ArrowUpRight, Download, ArrowLeft, ShieldCheck, User, Heart, AlertCircle
 } from 'lucide-react'
+import { supabase } from '@/lib/supabaseClient'
+import { useAuth } from '@/context/AuthContext'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
-import { EDITORIAL_PRODUCTS } from '@/data/editorialCatalog'
-import toast from 'react-hot-toast'
+import EmptyState from '@/components/common/EmptyState'
+import { Skeleton } from '@/components/common/Skeleton'
 
 export default function OrderHistory() {
-  // Demo orders list
-  const orders = [
-    {
-      id: 'GGB-2026-8941',
-      date: 'October 21, 2026',
-      total: 4300,
-      status: 'in_transit',
-      statusText: 'In Transit with Express Courier',
-      badgeColor: 'text-amber-400 bg-amber-400/10 border-amber-400/30',
-      atelier: 'Jaipur Terracotta Guild',
-      city: 'Jaipur, Rajasthan',
-      trackingNumber: 'BLUEDART-88219401IN',
-      items: [
-        {
-          product: EDITORIAL_PRODUCTS[0],
-          quantity: 1,
-          price: 2450,
-        },
-        {
-          product: EDITORIAL_PRODUCTS[2],
-          quantity: 1,
-          price: 1850,
-        },
-      ],
-    },
-    {
-      id: 'GGB-2026-7812',
-      date: 'October 14, 2026',
-      total: 8900,
-      status: 'delivered',
-      statusText: 'Delivered to Home Atelier',
-      badgeColor: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30',
-      atelier: 'Priya Handloom Collective',
-      city: 'Kanchipuram, Tamil Nadu',
-      trackingNumber: 'DELHIVERY-77491029IN',
-      items: [
-        {
-          product: EDITORIAL_PRODUCTS[1],
-          quantity: 1,
-          price: 8900,
-        },
-      ],
-    },
-    {
-      id: 'GGB-2026-6540',
-      date: 'September 28, 2026',
-      total: 3600,
-      status: 'delivered',
-      statusText: 'Delivered to Home Atelier',
-      badgeColor: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30',
-      atelier: 'Zaffron Valley Woodcrafts',
-      city: 'Srinagar, Kashmir',
-      trackingNumber: 'BLUEDART-66102931IN',
-      items: [
-        {
-          product: EDITORIAL_PRODUCTS[3],
-          quantity: 1,
-          price: 3600,
-        },
-      ],
-    },
-  ]
+  const { user } = useAuth()
+  const [orders, setOrders] = useState([])
+  const [loading, setLoading] = useState(true)
 
-  const handleDownloadInvoice = (orderId) => {
-    toast.success(`Downloading archival manifest #${orderId}.pdf`)
+  useEffect(() => {
+    fetchOrders()
+  }, [user])
+
+  const fetchOrders = async () => {
+    setLoading(true)
+    try {
+      if (!user) {
+        setOrders([])
+        setLoading(false)
+        return
+      }
+
+      const { data, error } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          items:order_items(
+            id, quantity, unit_price, total_price,
+            product:products(id, name, image_url, images, category)
+          )
+        `)
+        .eq('customer_id', user.id)
+        .order('created_at', { ascending: false })
+
+      if (!error && Array.isArray(data)) {
+        setOrders(data)
+      } else {
+        setOrders([])
+      }
+    } catch {
+      setOrders([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getStatusBadge = (status) => {
+    switch (status?.toLowerCase()) {
+      case 'delivered':
+        return { label: 'Delivered', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' }
+      case 'shipped':
+      case 'in_transit':
+        return { label: 'In Transit', color: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300' }
+      case 'paid':
+      case 'processing':
+        return { label: 'Processing', color: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' }
+      default:
+        return { label: status || 'Pending', color: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300' }
+    }
   }
 
   return (
-    <div className="min-h-screen pt-28 pb-24">
-      <div className="container max-w-6xl">
+    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
 
-        {/* ── Monograph Header ─────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/[0.08] mb-10">
+        {/* ── Page Header ── */}
+        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
           <div>
-            <span className="editorial-badge editorial-badge-gold mb-2">
-              <Sparkles size={11} /> PATRON DOSSIER
-            </span>
-            <h1 className="font-editorial text-3xl sm:text-5xl text-white font-normal">
-              Acquisition History
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              My Orders
             </h1>
-            <p className="font-subserif italic text-slate-400 mt-1">
-              Archival register of all bespoke commissions and artisan creations.
-            </p>
+            <p className="text-xs text-slate-500">Track and manage past purchases and deliveries</p>
           </div>
-
           <Link
             to={ROUTES.HOME}
-            className="text-xs font-mono uppercase tracking-wider text-amber-400 hover:text-amber-300 flex items-center gap-1.5"
+            className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
           >
-            <ArrowLeft size={13} /> The Lookbook
+            <ArrowLeft size={14} /> Continue Shopping
           </Link>
         </div>
 
-        {/* ── Orders Register ──────────────────────────────────────── */}
-        <div className="space-y-8">
-          {orders.map((order) => (
-            <div
-              key={order.id}
-              className="rounded-2xl bg-[#0e1017] border border-white/10 overflow-hidden shadow-xl hover:border-white/20 transition-all"
-            >
-              {/* Order Header Ribbon */}
-              <div className="bg-[#12141f] border-b border-white/[0.08] p-5 sm:px-6 flex flex-wrap items-center justify-between gap-4 font-mono text-xs">
-                <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-                  <div>
-                    <span className="text-slate-500 uppercase text-[10px] block">MANIFEST REFERENCE</span>
-                    <span className="text-white font-bold">{order.id}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 uppercase text-[10px] block">COMMISSION DATE</span>
-                    <span className="text-slate-300">{order.date}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 uppercase text-[10px] block">REGIONAL ATELIER</span>
-                    <span className="text-amber-300">{order.atelier}</span>
-                  </div>
-                </div>
+        {/* ── Grid with Account Sidebar ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
-                <div className="flex items-center gap-3">
-                  <span className={`px-2.5 py-1 rounded-full border text-[10px] uppercase tracking-wider font-semibold ${order.badgeColor}`}>
-                    {order.statusText}
-                  </span>
-                </div>
+          {/* Account Sidebar (Col 3) */}
+          <aside className="lg:col-span-3">
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-1 shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-2">Account Navigation</p>
+              <Link
+                to={ROUTES.CUSTOMER_DASHBOARD}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <User size={15} />
+                <span>My Profile</span>
+              </Link>
+              <Link
+                to={ROUTES.ORDER_HISTORY}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40"
+              >
+                <Package size={15} />
+                <span>My Orders</span>
+              </Link>
+              <Link
+                to={ROUTES.WISHLIST}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <Heart size={15} />
+                <span>My Wishlist</span>
+              </Link>
+            </div>
+          </aside>
+
+          {/* Main Orders List (Col 9) */}
+          <main className="lg:col-span-9 space-y-4">
+            {loading ? (
+              <div className="space-y-4">
+                <Skeleton className="h-40 w-full rounded-2xl" />
+                <Skeleton className="h-40 w-full rounded-2xl" />
               </div>
+            ) : orders.length === 0 ? (
+              <EmptyState
+                icon={Package}
+                title="No orders yet"
+                description="You haven’t placed any orders yet. Discover trending products from verified vendors and start shopping."
+                actionLabel="Start Shopping"
+                actionLink={ROUTES.HOME}
+              />
+            ) : (
+              <div className="space-y-4">
+                {orders.map((order) => {
+                  const badge = getStatusBadge(order.status)
+                  const dateFormatted = order.created_at
+                    ? new Date(order.created_at).toLocaleDateString('en-IN', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      })
+                    : 'Recent'
 
-              {/* Items in this Order */}
-              <div className="p-6 divide-y divide-white/[0.06]">
-                {order.items.map((item, idx) => (
-                  <div key={idx} className="py-4 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="w-16 h-20 rounded-xl overflow-hidden bg-[#161924] border border-white/10 flex-shrink-0">
-                        <img
-                          src={item.product?.images?.[0] || 'https://images.unsplash.com/photo-1612196808214-b8e1d6145a8c?q=80&w=1200&auto=format&fit=crop'}
-                          alt=""
-                          className="w-full h-full object-cover"
-                        />
+                  return (
+                    <div
+                      key={order.id}
+                      className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-5 space-y-4 shadow-xs"
+                    >
+                      {/* Order Header */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-white/5 text-xs">
+                        <div>
+                          <span className="font-bold text-slate-900 dark:text-white">Order #{order.order_number || order.id?.slice(0, 8)}</span>
+                          <span className="text-slate-400 mx-2">·</span>
+                          <span className="text-slate-500">Placed on {dateFormatted}</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${badge.color}`}>
+                            {badge.label}
+                          </span>
+                          <Link
+                            to={`/orders/${order.id}`}
+                            className="text-emerald-600 font-semibold hover:underline flex items-center gap-1"
+                          >
+                            <span>Track</span>
+                            <ChevronRight size={14} />
+                          </Link>
+                        </div>
                       </div>
-                      <div>
-                        <h4 className="font-editorial text-lg text-white font-normal">
-                          {item.product?.name}
-                        </h4>
-                        <p className="text-xs font-mono text-slate-400 mt-0.5">
-                          Qty: {item.quantity} · Rate: {formatPrice(item.price)}
-                        </p>
+
+                      {/* Order Items */}
+                      <div className="space-y-3">
+                        {order.items && order.items.map((item) => (
+                          <div key={item.id} className="flex items-center justify-between gap-4 text-xs">
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={item.product?.images?.[0] || item.product?.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=800'}
+                                alt=""
+                                className="w-14 h-14 rounded-xl object-cover bg-slate-100 shrink-0"
+                              />
+                              <div>
+                                <p className="font-bold text-slate-900 dark:text-white line-clamp-1">
+                                  {item.product?.name || 'Item'}
+                                </p>
+                                <p className="text-slate-400">Qty: {item.quantity}</p>
+                              </div>
+                            </div>
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {formatPrice(item.total_price || item.unit_price * item.quantity)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Order Footer & Timeline status */}
+                      <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div className="flex items-center gap-2 text-slate-500">
+                          <Truck size={14} className="text-emerald-600" />
+                          <span>Status: {badge.label}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-slate-400 mr-2">Total Paid:</span>
+                          <span className="text-base font-bold text-slate-900 dark:text-white">
+                            {formatPrice(order.total_amount)}
+                          </span>
+                        </div>
                       </div>
                     </div>
-
-                    <span className="font-mono text-sm font-semibold text-white">
-                      {formatPrice(item.price * item.quantity)}
-                    </span>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
+            )}
+          </main>
 
-              {/* Order Footer & Tracking Links */}
-              <div className="bg-[#0b0c13] border-t border-white/[0.08] p-5 sm:px-6 flex flex-wrap items-center justify-between gap-4 font-mono text-xs">
-                <div className="flex items-center gap-3">
-                  <span className="text-slate-400">Total Manifest:</span>
-                  <span className="text-white text-base font-bold font-mono">{formatPrice(order.total)}</span>
-                  <span className="text-slate-600 hidden sm:inline">|</span>
-                  <span className="text-slate-400 text-[11px] hidden sm:inline">
-                    Tracking: <strong className="text-slate-200">{order.trackingNumber}</strong>
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => handleDownloadInvoice(order.id)}
-                    className="px-3.5 py-1.5 rounded-lg border border-white/10 hover:border-white/30 text-slate-300 flex items-center gap-1.5 transition-colors"
-                  >
-                    <Download size={13} /> Invoice PDF
-                  </button>
-                  <Link
-                    to={`/customer/orders/${order.id}`}
-                    className="px-4 py-1.5 rounded-lg bg-amber-400 text-black font-semibold flex items-center gap-1.5 hover:bg-amber-300 transition-colors"
-                  >
-                    <Truck size={13} /> Live Telemetry
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
+
       </div>
     </div>
   )

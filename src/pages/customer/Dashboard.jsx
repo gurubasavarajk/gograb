@@ -1,144 +1,164 @@
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   User, Package, Heart, MapPin, Sparkles, Truck,
-  ArrowRight, ShieldCheck, Award, LogOut
+  ArrowRight, ShieldCheck, LogOut, CheckCircle2
 } from 'lucide-react'
+import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/context/AuthContext'
-import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
-import { EDITORIAL_PRODUCTS } from '@/data/editorialCatalog'
+import { useWishlist } from '@/hooks/useWishlist'
 
 export default function CustomerDashboard() {
-  const { profile, signOut } = useAuth()
+  const { user, profile, signOut } = useAuth()
+  const { itemCount: wishlistCount } = useWishlist()
+  const [ordersCount, setOrdersCount] = useState(0)
+
+  useEffect(() => {
+    if (user) {
+      supabase
+        .from('orders')
+        .select('id', { count: 'exact', head: true })
+        .eq('customer_id', user.id)
+        .then(({ count }) => {
+          setOrdersCount(count || 0)
+        })
+    }
+  }, [user])
 
   return (
-    <div className="min-h-screen pt-28 pb-24">
-      <div className="container max-w-6xl">
+    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
 
-        {/* ── Monograph Header ─────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/[0.08] mb-10">
+        {/* ── Page Header ── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
           <div>
-            <span className="editorial-badge editorial-badge-gold mb-2">
-              <Sparkles size={11} /> PATRON EXECUTIVE DOSSIER
-            </span>
-            <h1 className="font-editorial text-3xl sm:text-5xl text-white font-normal">
-              Greetings, {profile?.full_name?.split(' ')[0] || 'Patron'}
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              My Account
             </h1>
-            <p className="font-subserif italic text-slate-400 mt-1">
-              Collector Tier · Direct supporter of Indian regional artisans and master craft guilds.
+            <p className="text-xs text-slate-500">
+              Welcome back, {profile?.full_name || 'Customer'}
             </p>
           </div>
-
-          <div className="flex items-center gap-3">
-            <Link
-              to={ROUTES.HOME}
-              className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-black font-mono text-xs uppercase tracking-wider font-semibold hover:from-amber-300 transition-all shadow-md"
-            >
-              Explore Lookbook
-            </Link>
-            <button
-              onClick={signOut}
-              className="p-2 text-slate-500 hover:text-rose-400 transition-colors"
-              title="Sign Out"
-            >
-              <LogOut size={16} />
-            </button>
-          </div>
+          <button
+            onClick={signOut}
+            className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 cursor-pointer"
+          >
+            <LogOut size={14} />
+            <span>Sign Out</span>
+          </button>
         </div>
 
-        {/* ── Patron Metrics Telemetry ─────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-          {[
-            { label: 'Total Acquisitions', value: '3 Pieces', sub: '₹16,800 Invested', icon: <Package size={18} className="text-amber-400" /> },
-            { label: 'Guilds Supported', value: '3 Ateliers', sub: 'Jaipur, Chennai, Srinagar', icon: <Award size={18} className="text-purple-400" /> },
-            { label: 'Active Shipments', value: '1 In Transit', sub: 'Blue Dart Air Express', icon: <Truck size={18} className="text-blue-400" /> },
-            { label: 'Saved Lookboard', value: '5 Curations', sub: 'Private Wishlist', icon: <Heart size={18} className="text-rose-400" /> },
-          ].map((metric, idx) => (
-            <div key={idx} className="p-5 rounded-2xl bg-[#0e1017] border border-white/10 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">{metric.label}</span>
-                {metric.icon}
+        {/* ── Grid with Account Sidebar ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+          {/* Account Sidebar (Col 3) */}
+          <aside className="lg:col-span-3">
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-1 shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-2">Account Navigation</p>
+              <Link
+                to={ROUTES.CUSTOMER_DASHBOARD}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40"
+              >
+                <User size={15} className="text-emerald-600" />
+                <span>My Profile</span>
+              </Link>
+              <Link
+                to={ROUTES.ORDER_HISTORY}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <Package size={15} />
+                <span>My Orders ({ordersCount})</span>
+              </Link>
+              <Link
+                to={ROUTES.WISHLIST}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <Heart size={15} />
+                <span>My Wishlist ({wishlistCount})</span>
+              </Link>
+            </div>
+          </aside>
+
+          {/* Main Account Details (Col 9) */}
+          <main className="lg:col-span-9 space-y-6">
+
+            {/* Profile Overview Card */}
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-4">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold text-2xl flex items-center justify-center">
+                  {profile?.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                    {profile?.full_name || 'Customer Account'}
+                  </h2>
+                  <p className="text-xs text-slate-500">{user?.email}</p>
+                  <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                    Verified Customer
+                  </span>
+                </div>
               </div>
-              <p className="font-editorial text-2xl font-normal text-white">{metric.value}</p>
-              <p className="font-mono text-[11px] text-slate-500">{metric.sub}</p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-white/5 text-xs">
+                <div>
+                  <span className="text-slate-400 block mb-0.5">Contact Phone</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {profile?.phone || 'Not provided'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block mb-0.5">Account Role</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">
+                    {profile?.role || 'Customer'}
+                  </span>
+                </div>
+              </div>
             </div>
-          ))}
+
+            {/* Quick Metrics */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Link
+                to={ROUTES.ORDER_HISTORY}
+                className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-5 hover:border-emerald-500 transition-all shadow-xs flex items-center justify-between"
+              >
+                <div>
+                  <p className="text-xs text-slate-500">Total Orders</p>
+                  <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{ordersCount}</p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center">
+                  <Package size={20} />
+                </div>
+              </Link>
+
+              <Link
+                to={ROUTES.WISHLIST}
+                className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-5 hover:border-emerald-500 transition-all shadow-xs flex items-center justify-between"
+              >
+                <div>
+                  <p className="text-xs text-slate-500">Saved Wishlist</p>
+                  <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{wishlistCount}</p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center">
+                  <Heart size={20} />
+                </div>
+              </Link>
+
+              <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-slate-500">Security Shield</p>
+                  <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-1">Cashfree PG</p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center">
+                  <ShieldCheck size={20} />
+                </div>
+              </div>
+            </div>
+
+          </main>
+
         </div>
 
-        {/* ── Active Shipment Banner ───────────────────────────────── */}
-        <div className="rounded-2xl bg-[#0f121d] border border-amber-400/30 p-6 sm:p-8 mb-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-xl">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-amber-400/10 border border-amber-400/30 text-amber-300 flex items-center justify-center flex-shrink-0">
-              <Truck size={24} />
-            </div>
-            <div>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-amber-400 font-semibold block">
-                Active Transit Telemetry · Order #GGB-2026-8941
-              </span>
-              <h3 className="font-editorial text-xl text-white font-normal mt-0.5">
-                Terracotta Amphora Vessel & Bell Metal Brewer
-              </h3>
-              <p className="text-xs font-mono text-slate-400 mt-1">
-                Dispatched from Jaipur Sorting Hub · Expected tomorrow at Bengaluru coordinates
-              </p>
-            </div>
-          </div>
-
-          <Link
-            to="/customer/orders/GGB-2026-8941"
-            className="px-5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-black font-mono text-xs uppercase tracking-wider font-semibold flex items-center gap-1.5 transition-all flex-shrink-0 shadow-lg shadow-amber-400/10"
-          >
-            Track Telemetry <ArrowRight size={13} />
-          </Link>
-        </div>
-
-        {/* ── Portal Navigation Grid ───────────────────────────────── */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Link
-            to={ROUTES.ORDER_HISTORY}
-            className="p-6 rounded-2xl bg-[#0e1017] border border-white/10 hover:border-amber-400/40 transition-all space-y-3 group"
-          >
-            <div className="w-10 h-10 rounded-xl bg-white/[0.04] flex items-center justify-center text-slate-300 group-hover:text-amber-300 transition-colors">
-              <Package size={20} />
-            </div>
-            <h3 className="font-editorial text-xl text-white font-normal group-hover:text-amber-300 transition-colors">
-              Acquisition History
-            </h3>
-            <p className="text-xs text-slate-400 font-sans leading-relaxed">
-              Review full invoices, digital certificates of provenance, and historical orders.
-            </p>
-          </Link>
-
-          <Link
-            to={ROUTES.WISHLIST}
-            className="p-6 rounded-2xl bg-[#0e1017] border border-white/10 hover:border-amber-400/40 transition-all space-y-3 group"
-          >
-            <div className="w-10 h-10 rounded-xl bg-white/[0.04] flex items-center justify-center text-slate-300 group-hover:text-amber-300 transition-colors">
-              <Heart size={20} />
-            </div>
-            <h3 className="font-editorial text-xl text-white font-normal group-hover:text-amber-300 transition-colors">
-              The Private Lookboard
-            </h3>
-            <p className="text-xs text-slate-400 font-sans leading-relaxed">
-              Curate and save wishlist pieces, monitor workshop restocks, and bespoke commission lines.
-            </p>
-          </Link>
-
-          <Link
-            to={ROUTES.SAVED_ADDRESSES}
-            className="p-6 rounded-2xl bg-[#0e1017] border border-white/10 hover:border-amber-400/40 transition-all space-y-3 group"
-          >
-            <div className="w-10 h-10 rounded-xl bg-white/[0.04] flex items-center justify-center text-slate-300 group-hover:text-amber-300 transition-colors">
-              <MapPin size={20} />
-            </div>
-            <h3 className="font-editorial text-xl text-white font-normal group-hover:text-amber-300 transition-colors">
-              Delivery Coordinates
-            </h3>
-            <p className="text-xs text-slate-400 font-sans leading-relaxed">
-              Manage primary and studio destination coordinates for insured white-glove transit.
-            </p>
-          </Link>
-        </div>
       </div>
     </div>
   )

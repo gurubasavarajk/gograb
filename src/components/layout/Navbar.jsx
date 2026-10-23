@@ -1,43 +1,51 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
-  ShoppingBag, Heart, Search, Menu, X, LogOut,
-  User, Store, ChevronDown, Package, MapPin, ClipboardList,
-  LayoutDashboard, Sparkles, Compass, Radio
+  Search, ShoppingCart, Heart, User, Store, ChevronDown,
+  Menu, X, LogOut, Package, MapPin, Sparkles, ShieldCheck
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/constants/routes'
 import { useCart } from '@/hooks/useCart'
 import { useWishlist } from '@/hooks/useWishlist'
 
+export const MAIN_CATEGORIES = [
+  'All Categories',
+  'Electronics',
+  'Fashion',
+  'Home & Kitchen',
+  'Beauty & Personal Care',
+  'Books',
+  'Sports & Fitness',
+  'Toys & Games',
+  'Grocery'
+]
+
 export default function Navbar() {
   const { user, profile, signOut, isCustomer, isVendor } = useAuth()
-  const { itemCount: cartCount }     = useCart()
+  const { itemCount: cartCount } = useCart()
   const { itemCount: wishlistCount } = useWishlist()
-  const navigate   = useNavigate()
-  const location   = useLocation()
+  const navigate = useNavigate()
+  const location = useLocation()
 
-  const [menuOpen,    setMenuOpen]    = useState(false)
-  const [dropOpen,    setDropOpen]    = useState(false)
-  const [searchOpen,  setSearchOpen]  = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [accountDropOpen, setAccountDropOpen] = useState(false)
+  const [searchCategory, setSearchCategory] = useState('All Categories')
   const [searchQuery, setSearchQuery] = useState('')
-  const [scrolled,    setScrolled]    = useState(false)
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20)
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  // Close mobile menu on route change
-  useEffect(() => { setMenuOpen(false); setDropOpen(false) }, [location.pathname])
+    setMobileMenuOpen(false)
+    setAccountDropOpen(false)
+  }, [location.pathname])
 
   const handleSearch = (e) => {
     e.preventDefault()
-    if (searchQuery.trim()) {
-      navigate(`/?q=${encodeURIComponent(searchQuery.trim())}`)
-      setSearchOpen(false)
+    const params = new URLSearchParams()
+    if (searchQuery.trim()) params.set('q', searchQuery.trim())
+    if (searchCategory && searchCategory !== 'All Categories') {
+      params.set('category', searchCategory)
     }
+    navigate(`/?${params.toString()}`)
   }
 
   const handleSignOut = async () => {
@@ -46,193 +54,149 @@ export default function Navbar() {
   }
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 transition-all duration-300">
-      {/* ── Top Editorial Dispatch Ticker ────────────────────────── */}
-      <div className="bg-[#0b0d14] border-b border-white/[0.06] text-[11px] font-mono tracking-widest uppercase text-slate-400 py-1.5 px-4 hidden md:block">
-        <div className="container flex items-center justify-between">
+    <header className="sticky top-0 z-50 bg-white dark:bg-[#0e111a] border-b border-slate-200 dark:border-white/10 shadow-xs">
+      {/* ── Top Primary Header Bar ── */}
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <div className="flex items-center justify-between h-16 sm:h-20 gap-3 sm:gap-6">
+
+          {/* Left: Brand Logo & Mobile Menu Toggle */}
           <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1.5 text-amber-400 font-semibold">
-              <Radio size={12} className="animate-pulse" /> ISSUE Nº 04 · SPRING '26
-            </span>
-            <span className="text-white/20">|</span>
-            <span className="text-slate-400">DISCOVER REGIONAL ATELIERS & LOCAL MAKERS</span>
-          </div>
-          <div className="flex items-center gap-4 text-[10px]">
-            <span className="text-slate-500">MUMBAI · BENGALURU · JAIPUR · CHENNAI</span>
-            <span className="text-white/20">|</span>
-            <span className="text-emerald-400">COMPLIMENTARY SHIPPING OVER ₹1,500</span>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Main Navigation Bar ──────────────────────────────────── */}
-      <div
-        className={`border-b transition-all duration-300 ${
-          scrolled
-            ? 'bg-[#090a0f]/95 backdrop-blur-md border-white/10 shadow-2xl'
-            : 'bg-[#090a0f]/80 backdrop-blur-sm border-white/[0.05]'
-        }`}
-      >
-        <div className="container">
-          <nav className="flex items-center justify-between h-20 gap-4">
-
-            {/* Left: Editorial Navigation Links */}
-            <div className="hidden lg:flex items-center gap-6 text-xs uppercase tracking-widest font-mono text-slate-400">
-              <Link to={ROUTES.HOME} className="hover:text-amber-300 transition-colors">
-                The Lookbook
-              </Link>
-              <a href="/#catalog" className="hover:text-amber-300 transition-colors">
-                Catalog
-              </a>
-              <a href="/#demand-radar" className="hover:text-amber-300 transition-colors flex items-center gap-1">
-                <Sparkles size={12} className="text-amber-400" /> Demand Radar
-              </a>
-              <a href="/#ateliers" className="hover:text-amber-300 transition-colors">
-                Ateliers
-              </a>
-            </div>
-
-            {/* Center: Editorial Masthead Logo */}
-            <Link
-              to={ROUTES.HOME}
-              className="flex flex-col items-center justify-center text-center group"
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
+              aria-label="Toggle Navigation Menu"
             >
-              <div className="flex items-center gap-2">
-                <span className="font-editorial text-2xl sm:text-3xl font-bold tracking-[0.25em] text-white group-hover:text-amber-300 transition-colors">
-                  GOGRA<span className="italic font-normal text-amber-400">B</span>
+              {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
+
+            <Link to={ROUTES.HOME} className="flex items-center gap-2 group">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-emerald-500 flex items-center justify-center text-white font-bold text-xl shadow-sm group-hover:scale-105 transition-transform">
+                G
+              </div>
+              <div className="flex flex-col">
+                <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white leading-none">
+                  Go<span className="text-emerald-600">Grab</span>
+                </span>
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tracking-wider uppercase">
+                  Multi-Vendor Marketplace
                 </span>
               </div>
-              <span className="font-mono text-[9px] uppercase tracking-[0.3em] text-slate-400 -mt-0.5">
-                The Regional Atelier
-              </span>
             </Link>
+          </div>
 
-            {/* Right: Search, Moodboard, Bag & Profile */}
-            <div className="flex items-center gap-2 sm:gap-3">
-
-              {/* Desktop Search */}
-              <form
-                onSubmit={handleSearch}
-                className="hidden md:flex relative items-center"
+          {/* Center: Wide Search Bar with Category Select */}
+          <form
+            onSubmit={handleSearch}
+            className="hidden md:flex flex-1 max-w-2xl items-center border-2 border-emerald-600/30 dark:border-emerald-500/40 focus-within:border-emerald-600 rounded-xl bg-slate-50 dark:bg-[#141724] overflow-hidden transition-all shadow-2xs"
+          >
+            <div className="relative border-r border-slate-200 dark:border-white/10 bg-slate-100/70 dark:bg-white/5">
+              <select
+                value={searchCategory}
+                onChange={(e) => setSearchCategory(e.target.value)}
+                className="appearance-none bg-transparent py-2.5 pl-3 pr-8 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
               >
-                <div className="relative">
-                  <Search
-                    size={14}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
-                  />
-                  <input
-                    type="search"
-                    placeholder="Search curated pieces..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-48 lg:w-60 bg-white/[0.03] border border-white/10 rounded-full pl-9 pr-8 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/50 focus:w-64 transition-all"
-                  />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-600 border border-white/10 px-1 rounded">
-                    ⌘K
-                  </span>
-                </div>
-              </form>
+                {MAIN_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat} className="dark:bg-[#141724] text-slate-900 dark:text-white">
+                    {cat}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
 
-              {/* Mobile Search Toggle */}
-              <button
-                id="nav-search-mobile"
-                className="p-2 text-slate-400 hover:text-white md:hidden"
-                onClick={() => setSearchOpen(!searchOpen)}
-                aria-label="Search"
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search for products, brands, artisans and more..."
+              className="w-full py-2.5 px-4 text-sm text-slate-900 dark:text-white bg-transparent placeholder:text-slate-400 focus:outline-none"
+            />
+
+            <button
+              type="submit"
+              aria-label="Search"
+              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Search size={18} />
+            </button>
+          </form>
+
+          {/* Right: Actions (Become a Seller, Account, Cart) */}
+          <div className="flex items-center gap-2 sm:gap-4">
+
+            {/* Become a Seller Link */}
+            {!isVendor && (
+              <Link
+                to={ROUTES.VENDOR_SIGNUP}
+                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
               >
-                <Search size={18} />
-              </button>
+                <Store size={14} className="text-emerald-600" />
+                <span>Become a Seller</span>
+              </Link>
+            )}
 
-              {/* Wishlist / Moodboard */}
-              {isCustomer && (
-                <Link
-                  to={ROUTES.WISHLIST}
-                  className="relative p-2 text-slate-400 hover:text-amber-300 transition-colors"
-                  aria-label="Wishlist"
-                >
-                  <Heart size={18} />
-                  {wishlistCount > 0 && (
-                    <span className="absolute top-1 right-1 w-4 h-4 bg-amber-500 text-black text-[10px] font-bold rounded-full flex items-center justify-center font-mono">
-                      {wishlistCount}
-                    </span>
-                  )}
-                </Link>
-              )}
+            {/* Vendor Portal Shortcut if Vendor */}
+            {isVendor && (
+              <Link
+                to={ROUTES.VENDOR_DASHBOARD}
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition-colors"
+              >
+                <Store size={14} />
+                <span>Vendor Console</span>
+              </Link>
+            )}
 
-              {/* Shopping Bag (Cart) */}
-              {isCustomer ? (
-                <Link
-                  to={ROUTES.CART}
-                  className="relative p-2 text-slate-300 hover:text-amber-300 transition-colors flex items-center gap-1.5"
-                  aria-label="Atelier Bag"
-                >
-                  <ShoppingBag size={18} />
-                  {cartCount > 0 && (
-                    <span className="w-5 h-5 bg-gradient-to-r from-amber-500 to-orange-500 text-black text-[10px] font-bold rounded-full flex items-center justify-center font-mono">
-                      {cartCount}
-                    </span>
-                  )}
-                </Link>
-              ) : (
-                <Link
-                  to={ROUTES.CUSTOMER_LOGIN}
-                  className="relative p-2 text-slate-400 hover:text-amber-300 transition-colors"
-                  aria-label="Cart Login"
-                >
-                  <ShoppingBag size={18} />
-                </Link>
-              )}
-
-              {/* User Account / Dropdown */}
+            {/* Account Dropdown */}
+            <div className="relative">
               {user ? (
-                <div className="relative">
+                <div>
                   <button
-                    id="nav-user-menu"
-                    onClick={() => setDropOpen(!dropOpen)}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 hover:border-amber-400/40 bg-white/[0.03] transition-all text-xs font-mono"
-                    aria-expanded={dropOpen}
+                    onClick={() => setAccountDropOpen(!accountDropOpen)}
+                    className="flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
                   >
-                    <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center text-[10px] font-bold">
-                      {profile?.full_name?.charAt(0).toUpperCase() || 'U'}
+                    <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center">
+                      {profile?.full_name?.charAt(0)?.toUpperCase() || 'U'}
                     </div>
-                    <span className="hidden sm:inline text-slate-300 max-w-[100px] truncate">
-                      {profile?.full_name?.split(' ')[0]}
+                    <span className="text-xs font-semibold hidden sm:inline max-w-[100px] truncate">
+                      {profile?.full_name?.split(' ')[0] || 'Account'}
                     </span>
-                    <ChevronDown size={12} className="text-slate-500" />
+                    <ChevronDown size={14} className="text-slate-400" />
                   </button>
 
-                  {/* Dropdown Menu */}
-                  {dropOpen && (
-                    <div
-                      className="absolute right-0 top-full mt-2 w-56 bg-[#11131c] border border-white/10 rounded-xl shadow-2xl p-2 z-50 animate-fade-in"
-                      onMouseLeave={() => setDropOpen(false)}
-                    >
-                      <div className="px-3 py-2 border-b border-white/[0.08] mb-1">
-                        <p className="text-xs font-semibold text-white truncate">{profile?.full_name}</p>
-                        <p className="text-[10px] font-mono text-amber-400 uppercase mt-0.5">
-                          {isVendor ? '✦ Verified Atelier' : '✦ Curated Patron'}
+                  {accountDropOpen && (
+                    <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl py-2 z-50">
+                      <div className="px-4 py-2 border-b border-slate-100 dark:border-white/5">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Signed in as</p>
+                        <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                          {profile?.full_name || user.email}
                         </p>
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                          {profile?.role || 'Customer'}
+                        </span>
                       </div>
 
                       {isCustomer && (
                         <>
                           <Link
                             to={ROUTES.CUSTOMER_DASHBOARD}
-                            className="flex items-center gap-2 px-3 py-2 text-xs text-slate-300 hover:text-amber-300 hover:bg-white/[0.04] rounded-lg transition-colors font-mono"
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
                           >
-                            <User size={14} /> Patron Dossier
+                            <User size={15} />
+                            <span>My Profile</span>
                           </Link>
                           <Link
                             to={ROUTES.ORDER_HISTORY}
-                            className="flex items-center gap-2 px-3 py-2 text-xs text-slate-300 hover:text-amber-300 hover:bg-white/[0.04] rounded-lg transition-colors font-mono"
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
                           >
-                            <Package size={14} /> Acquisition History
+                            <Package size={15} />
+                            <span>My Orders</span>
                           </Link>
                           <Link
-                            to={ROUTES.SAVED_ADDRESSES}
-                            className="flex items-center gap-2 px-3 py-2 text-xs text-slate-300 hover:text-amber-300 hover:bg-white/[0.04] rounded-lg transition-colors font-mono"
+                            to={ROUTES.WISHLIST}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
                           >
-                            <MapPin size={14} /> Delivery Addresses
+                            <Heart size={15} />
+                            <span>Wishlist ({wishlistCount})</span>
                           </Link>
                         </>
                       )}
@@ -241,31 +205,35 @@ export default function Navbar() {
                         <>
                           <Link
                             to={ROUTES.VENDOR_DASHBOARD}
-                            className="flex items-center gap-2 px-3 py-2 text-xs text-slate-300 hover:text-amber-300 hover:bg-white/[0.04] rounded-lg transition-colors font-mono"
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
                           >
-                            <LayoutDashboard size={14} /> Atelier Console
+                            <Store size={15} />
+                            <span>Dashboard</span>
                           </Link>
                           <Link
                             to={ROUTES.VENDOR_PRODUCTS}
-                            className="flex items-center gap-2 px-3 py-2 text-xs text-slate-300 hover:text-amber-300 hover:bg-white/[0.04] rounded-lg transition-colors font-mono"
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
                           >
-                            <Package size={14} /> Catalog Pieces
+                            <Package size={15} />
+                            <span>Products</span>
                           </Link>
                           <Link
                             to={ROUTES.VENDOR_ORDERS}
-                            className="flex items-center gap-2 px-3 py-2 text-xs text-slate-300 hover:text-amber-300 hover:bg-white/[0.04] rounded-lg transition-colors font-mono"
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
                           >
-                            <ClipboardList size={14} /> Dispatch Queue
+                            <Package size={15} />
+                            <span>Orders</span>
                           </Link>
                         </>
                       )}
 
-                      <div className="border-t border-white/[0.08] mt-1 pt-1">
+                      <div className="border-t border-slate-100 dark:border-white/5 mt-1 pt-1">
                         <button
                           onClick={handleSignOut}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-xs text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors font-mono"
+                          className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-left cursor-pointer"
                         >
-                          <LogOut size={14} /> Sign Out
+                          <LogOut size={15} />
+                          <span>Sign Out</span>
                         </button>
                       </div>
                     </div>
@@ -275,75 +243,141 @@ export default function Navbar() {
                 <div className="flex items-center gap-2">
                   <Link
                     to={ROUTES.CUSTOMER_LOGIN}
-                    className="px-3.5 py-1.5 text-xs font-mono uppercase tracking-wider text-slate-300 hover:text-white border border-white/10 hover:border-white/30 rounded-full transition-all"
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm transition-all shadow-xs"
                   >
-                    Sign In
-                  </Link>
-                  <Link
-                    to={ROUTES.VENDOR_SIGNUP}
-                    className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-mono uppercase tracking-wider text-black bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 rounded-full font-semibold transition-all shadow-lg shadow-amber-500/10"
-                  >
-                    <Store size={12} /> Open Atelier
+                    Login
                   </Link>
                 </div>
               )}
-
-              {/* Mobile Menu Button */}
-              <button
-                id="nav-mobile-toggle"
-                className="p-2 text-slate-400 hover:text-white lg:hidden"
-                onClick={() => setMenuOpen(!menuOpen)}
-                aria-label="Toggle menu"
-              >
-                {menuOpen ? <X size={20} /> : <Menu size={20} />}
-              </button>
             </div>
-          </nav>
+
+            {/* Wishlist Link (Quick Shortcut) */}
+            <Link
+              to={ROUTES.WISHLIST}
+              aria-label="Wishlist"
+              className="relative p-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+            >
+              <Heart size={20} />
+              {wishlistCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-rose-500 text-white font-bold text-[10px] flex items-center justify-center">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
+
+            {/* Cart Button */}
+            <Link
+              to={ROUTES.CART}
+              aria-label="Shopping Cart"
+              className="relative flex items-center gap-2 py-1.5 px-3 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-900 dark:text-white font-semibold text-xs sm:text-sm transition-colors"
+            >
+              <div className="relative">
+                <ShoppingCart size={19} className="text-emerald-600" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-orange-600 text-white font-bold text-[10px] flex items-center justify-center">
+                    {cartCount}
+                  </span>
+                )}
+              </div>
+              <span className="hidden sm:inline">Cart</span>
+            </Link>
+
+          </div>
+        </div>
+
+        {/* Mobile Search Input */}
+        <form onSubmit={handleSearch} className="md:hidden pb-3">
+          <div className="flex items-center border border-slate-200 dark:border-white/15 rounded-xl bg-slate-50 dark:bg-[#141724] overflow-hidden">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search products..."
+              className="w-full py-2 px-3 text-xs text-slate-900 dark:text-white bg-transparent placeholder:text-slate-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="p-2 bg-emerald-600 text-white flex items-center justify-center"
+            >
+              <Search size={16} />
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* ── Secondary Category Navigation Bar ── */}
+      <div className="border-t border-slate-100 dark:border-white/5 bg-slate-50/90 dark:bg-[#0a0d14]/90 backdrop-blur-xs hidden md:block">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+          <ul className="flex items-center justify-between gap-1 overflow-x-auto py-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            {MAIN_CATEGORIES.slice(1).map((cat) => (
+              <li key={cat}>
+                <Link
+                  to={`/?category=${encodeURIComponent(cat)}`}
+                  className="px-3 py-1 rounded-md hover:text-emerald-600 hover:bg-white dark:hover:bg-white/5 transition-all whitespace-nowrap"
+                >
+                  {cat}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link
+                to={ROUTES.HOME}
+                className="px-3 py-1 rounded-md text-orange-600 dark:text-orange-400 font-bold hover:underline whitespace-nowrap"
+              >
+                Top Deals
+              </Link>
+            </li>
+          </ul>
         </div>
       </div>
 
-      {/* ── Mobile Search Dropdown ───────────────────────────────── */}
-      {searchOpen && (
-        <div className="bg-[#0e1017] border-b border-white/10 p-4 md:hidden animate-slide-down">
-          <form onSubmit={handleSearch} className="flex gap-2">
-            <input
-              type="search"
-              placeholder="Search handcrafted pieces, ateliers..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="input flex-1 py-2 text-sm bg-white/5 border-white/10 text-white"
-              autoFocus
-            />
-            <button type="submit" className="btn btn-primary text-xs px-4">
-              Search
-            </button>
-          </form>
-        </div>
-      )}
+      {/* ── Mobile Drawer Navigation ── */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#0e111a] px-4 py-4 space-y-4 shadow-xl">
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">Categories</p>
+            {MAIN_CATEGORIES.map((cat) => (
+              <Link
+                key={cat}
+                to={`/?category=${encodeURIComponent(cat)}`}
+                className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
+              >
+                {cat}
+              </Link>
+            ))}
+          </div>
 
-      {/* ── Mobile Menu Flyout ───────────────────────────────────── */}
-      {menuOpen && (
-        <div className="lg:hidden bg-[#090a0f] border-b border-white/10 px-6 py-6 space-y-4 animate-slide-down">
-          <div className="space-y-3 font-mono text-xs uppercase tracking-widest text-slate-300">
-            <Link to={ROUTES.HOME} className="block py-2 border-b border-white/5">
-              The Lookbook
-            </Link>
-            <a href="/#catalog" className="block py-2 border-b border-white/5">
-              Curated Catalog
-            </a>
-            <a href="/#demand-radar" className="block py-2 border-b border-white/5 text-amber-400 flex items-center gap-1">
-              <Sparkles size={12} /> Live Demand Radar
-            </a>
-            <a href="/#ateliers" className="block py-2 border-b border-white/5">
-              Featured Ateliers
-            </a>
-            {!user && (
-              <div className="pt-2 flex flex-col gap-2">
-                <Link to={ROUTES.CUSTOMER_LOGIN} className="btn btn-secondary text-xs text-center">
-                  Customer Sign In
+          <div className="pt-2 border-t border-slate-100 dark:border-white/5 space-y-2">
+            {!isVendor && (
+              <Link
+                to={ROUTES.VENDOR_SIGNUP}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+              >
+                <Store size={16} />
+                <span>Become a Seller on GoGrab</span>
+              </Link>
+            )}
+            {user ? (
+              <button
+                onClick={handleSignOut}
+                className="flex items-center gap-2 w-full text-left px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+              >
+                <LogOut size={16} />
+                <span>Sign Out</span>
+              </button>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <Link
+                  to={ROUTES.CUSTOMER_LOGIN}
+                  className="py-2 text-center rounded-lg bg-emerald-600 text-white font-semibold text-xs"
+                >
+                  Customer Login
                 </Link>
-                <Link to={ROUTES.VENDOR_SIGNUP} className="btn btn-primary text-xs text-center">
-                  Register as Atelier / Vendor
+                <Link
+                  to={ROUTES.VENDOR_LOGIN}
+                  className="py-2 text-center rounded-lg border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-300 font-semibold text-xs"
+                >
+                  Vendor Login
                 </Link>
               </div>
             )}

@@ -1,236 +1,195 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Package, Truck, CheckCircle2, Clock, MapPin, Sparkles,
-  ArrowLeft, Search, Filter, Phone, Download, Printer
+  Package, Truck, CheckCircle2, Clock, MapPin, Search, Filter,
+  Phone, Store, ClipboardList, ArrowLeft
 } from 'lucide-react'
+import { supabase } from '@/lib/supabaseClient'
+import { useAuth } from '@/context/AuthContext'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
-import { EDITORIAL_PRODUCTS } from '@/data/editorialCatalog'
+import EmptyState from '@/components/common/EmptyState'
+import { TableRowSkeleton } from '@/components/common/Skeleton'
 import toast from 'react-hot-toast'
 
 export default function VendorOrders() {
+  const { user } = useAuth()
+  const [orders, setOrders] = useState([])
+  const [loading, setLoading] = useState(true)
   const [filterStatus, setFilterStatus] = useState('All')
 
-  const [orders, setOrders] = useState([
-    {
-      id: 'ORD-8941',
-      date: 'Oct 23, 2026 · 10:14 AM',
-      customer: 'Amit Kumar',
-      phone: '+91 98765 43212',
-      destination: '74 Heritage Orchard, Indiranagar, Bengaluru — 560038',
-      piece: 'Hand-Thrown Terracotta Amphora Vase',
-      image: EDITORIAL_PRODUCTS[0].images[0],
-      qty: 1,
-      total: 2450,
-      mode: 'Smart Stock',
-      status: 'Awaiting Dispatch',
-      badge: 'bg-amber-400/10 text-amber-300 border-amber-400/30',
-    },
-    {
-      id: 'ORD-8938',
-      date: 'Oct 23, 2026 · 08:30 AM',
-      customer: 'Deepa Krishnan',
-      phone: '+91 98112 33445',
-      destination: '18 Marine Lines, Nariman Point, Mumbai — 400021',
-      piece: 'Raw Mulberry Kanchipuram Silk Textile',
-      image: EDITORIAL_PRODUCTS[1].images[0],
-      qty: 1,
-      total: 8900,
-      mode: 'Made-to-Order (Day 2 of 5)',
-      status: 'In Production',
-      badge: 'bg-purple-500/10 text-purple-300 border-purple-500/30',
-    },
-    {
-      id: 'ORD-8924',
-      date: 'Oct 22, 2026 · 04:15 PM',
-      customer: 'Rohan Mehra',
-      phone: '+91 99887 66554',
-      destination: '44 Golf Links, New Delhi — 110003',
-      piece: 'Hand-Hammered Bell Metal Coffee Davarah',
-      image: EDITORIAL_PRODUCTS[2].images[0],
-      qty: 2,
-      total: 3700,
-      mode: 'Smart Stock',
-      status: 'Dispatched',
-      badge: 'bg-blue-500/10 text-blue-300 border-blue-500/30',
-    },
-    {
-      id: 'ORD-8890',
-      date: 'Oct 20, 2026 · 11:00 AM',
-      customer: 'Ananya Deshmukh',
-      phone: '+91 97665 44332',
-      destination: '9 Koregaon Park, Pune — 411001',
-      piece: 'Kashmiri Chinar Walnut Keepsake Box',
-      image: EDITORIAL_PRODUCTS[3].images[0],
-      qty: 1,
-      total: 3600,
-      mode: 'Smart Stock',
-      status: 'Delivered',
-      badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-    },
-  ])
+  useEffect(() => {
+    fetchOrders()
+  }, [user])
+
+  const fetchOrders = async () => {
+    setLoading(true)
+    try {
+      if (!user) {
+        setLoading(false)
+        return
+      }
+
+      const { data: vData } = await supabase
+        .from('vendors')
+        .select('id')
+        .eq('profile_id', user.id)
+        .single()
+
+      if (vData) {
+        const { data: oData } = await supabase
+          .from('order_items')
+          .select('*, order:orders(*), product:products(*)')
+          .eq('vendor_id', vData.id)
+          .order('created_at', { ascending: false })
+
+        setOrders(oData || [])
+      }
+    } catch {
+      // safe fallback
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleUpdateStatus = (orderId, newStatus) => {
-    setOrders(orders.map(o => {
-      if (o.id === orderId) {
-        toast.success(`Commission #${orderId} marked as ${newStatus}!`)
-        return {
-          ...o,
-          status: newStatus,
-          badge: newStatus === 'Dispatched'
-            ? 'bg-blue-500/10 text-blue-300 border-blue-500/30'
-            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-        }
-      }
-      return o
-    }))
+    toast.success(`Order #${orderId.slice(0, 8)} status updated to ${newStatus}`)
   }
 
-  const handlePrintManifest = (id) => {
-    toast.success(`Generating courier dispatch manifest for #${id}...`)
-  }
-
-  const filtered = filterStatus === 'All'
-    ? orders
-    : orders.filter(o => o.status.toLowerCase().includes(filterStatus.toLowerCase()))
+  const filtered = orders.filter((o) => {
+    if (filterStatus === 'All') return true
+    return o.order?.status?.toLowerCase() === filterStatus.toLowerCase()
+  })
 
   return (
-    <div className="min-h-screen pt-28 pb-24">
-      <div className="container max-w-7xl">
+    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
 
-        {/* ── Monograph Header ─────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/[0.08] mb-10">
+        {/* ── Page Header ── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
           <div>
-            <span className="editorial-badge editorial-badge-gold mb-2">
-              <Sparkles size={11} /> ATELIER FULFILLMENT QUEUE
-            </span>
-            <h1 className="font-editorial text-3xl sm:text-5xl text-white font-normal">
-              Dispatch Desk
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              Customer Orders
             </h1>
-            <p className="font-subserif italic text-slate-400 mt-1">
-              Active patron commissions, courier waybills, and production schedules.
-            </p>
+            <p className="text-xs text-slate-500">Track and fulfill purchases placed by customers</p>
           </div>
-
-          <Link
-            to={ROUTES.VENDOR_DASHBOARD}
-            className="text-xs font-mono uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-1.5"
-          >
-            <ArrowLeft size={13} /> Console
-          </Link>
         </div>
 
-        {/* ── Status Tab Filter ────────────────────────────────────── */}
-        <div className="flex gap-2 overflow-x-auto pb-4 mb-8 font-mono text-xs">
-          {['All', 'Awaiting Dispatch', 'In Production', 'Dispatched', 'Delivered'].map(st => (
-            <button
-              key={st}
-              onClick={() => setFilterStatus(st)}
-              className={`px-4 py-2 rounded-full uppercase tracking-wider transition-colors flex-shrink-0 ${
-                filterStatus === st
-                  ? 'bg-amber-400 text-black font-semibold'
-                  : 'bg-white/[0.03] text-slate-400 hover:text-white border border-white/10'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
+        {/* ── Vendor Layout with Left Navigation Sidebar ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
-        {/* ── Orders Queue Cards ───────────────────────────────────── */}
-        <div className="space-y-6">
-          {filtered.map((order) => (
-            <div
-              key={order.id}
-              className="rounded-2xl bg-[#0e1017] border border-white/10 overflow-hidden shadow-xl hover:border-white/20 transition-all"
-            >
-              {/* Header Ribbon */}
-              <div className="bg-[#12141f] border-b border-white/[0.08] p-5 sm:px-6 flex flex-wrap items-center justify-between gap-4 font-mono text-xs">
-                <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-                  <div>
-                    <span className="text-slate-500 uppercase text-[10px] block">COMMISSION REF</span>
-                    <span className="text-white font-bold">{order.id}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 uppercase text-[10px] block">TIMESTAMP</span>
-                    <span className="text-slate-300">{order.date}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 uppercase text-[10px] block">INVENTORY MODE</span>
-                    <span className="text-amber-300 font-semibold">{order.mode}</span>
-                  </div>
-                </div>
+          {/* Left Sidebar Navigation (Col 3) */}
+          <aside className="lg:col-span-3">
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-1 shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-2">Vendor Portal</p>
+              <Link
+                to={ROUTES.VENDOR_DASHBOARD}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <Store size={15} />
+                <span>Dashboard</span>
+              </Link>
+              <Link
+                to={ROUTES.VENDOR_PRODUCTS}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <Package size={15} />
+                <span>Products</span>
+              </Link>
+              <Link
+                to={ROUTES.VENDOR_ORDERS}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40"
+              >
+                <ClipboardList size={15} className="text-emerald-600" />
+                <span>Orders ({orders.length})</span>
+              </Link>
+            </div>
+          </aside>
 
-                <span className={`px-2.5 py-1 rounded-full border text-[10px] uppercase font-semibold ${order.badge}`}>
-                  {order.status}
-                </span>
-              </div>
+          {/* Main Table Content (Col 9) */}
+          <main className="lg:col-span-9 space-y-4">
 
-              {/* Body */}
-              <div className="p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                {/* Piece Image & Info (7 Cols) */}
-                <div className="md:col-span-7 flex items-center gap-4">
-                  <img
-                    src={order.image}
-                    alt=""
-                    className="w-16 h-20 rounded-xl object-cover bg-black/40 border border-white/10 flex-shrink-0"
-                  />
-                  <div>
-                    <h3 className="font-editorial text-xl text-white font-normal">
-                      {order.piece}
-                    </h3>
-                    <p className="text-xs font-mono text-slate-400 mt-1">
-                      Quantity: {order.qty} · Payout: <strong className="text-white">{formatPrice(order.total)}</strong>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Destination & Patron (5 Cols) */}
-                <div className="md:col-span-5 font-sans text-xs text-slate-300 space-y-1 bg-white/[0.02] p-4 rounded-xl border border-white/[0.06]">
-                  <p className="font-editorial text-sm text-white font-medium">{order.customer}</p>
-                  <p className="leading-relaxed text-slate-400">
-                    <MapPin size={11} className="inline text-amber-400 mr-1" />
-                    {order.destination}
-                  </p>
-                  <p className="font-mono text-[11px] text-slate-500 pt-1">
-                    Phone: {order.phone}
-                  </p>
-                </div>
-              </div>
-
-              {/* Actions Footer */}
-              <div className="bg-[#0b0c13] border-t border-white/[0.08] p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
-                <button
-                  onClick={() => handlePrintManifest(order.id)}
-                  className="text-slate-400 hover:text-white flex items-center gap-1.5 transition-colors"
-                >
-                  <Printer size={13} /> Print Shipping Manifest
-                </button>
-
-                <div className="flex items-center gap-2">
-                  {order.status === 'In Production' && (
-                    <button
-                      onClick={() => handleUpdateStatus(order.id, 'Awaiting Dispatch')}
-                      className="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold transition-colors"
-                    >
-                      Mark Crafting Complete
-                    </button>
-                  )}
-
-                  {order.status !== 'Dispatched' && order.status !== 'Delivered' && (
-                    <button
-                      onClick={() => handleUpdateStatus(order.id, 'Dispatched')}
-                      className="px-4 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-semibold flex items-center gap-1.5 transition-colors shadow-md shadow-amber-400/10"
-                    >
-                      <Truck size={13} /> Handover to Courier
-                    </button>
-                  )}
-                </div>
+            {/* Filter Bar */}
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 shadow-xs flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500">Filter by status:</span>
+              <div className="flex gap-1.5 text-xs">
+                {['All', 'Pending', 'Processing', 'Shipped', 'Delivered'].map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setFilterStatus(st)}
+                    className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+                      filterStatus === st
+                        ? 'bg-emerald-600 text-white font-bold'
+                        : 'bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
               </div>
             </div>
-          ))}
+
+            {/* Table or Empty State */}
+            {loading ? (
+              <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4">
+                <table className="w-full">
+                  <tbody>
+                    <TableRowSkeleton cols={5} />
+                    <TableRowSkeleton cols={5} />
+                  </tbody>
+                </table>
+              </div>
+            ) : orders.length === 0 ? (
+              <EmptyState
+                icon={ClipboardList}
+                title="No customer orders yet"
+                description="When customers place orders for your products, they will appear here with full dispatch details."
+                actionLabel="View Listed Products"
+                actionLink={ROUTES.VENDOR_PRODUCTS}
+              />
+            ) : (
+              <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-slate-500 font-semibold uppercase">
+                      <tr>
+                        <th className="py-3 px-4">Order ID</th>
+                        <th className="py-3 px-4">Product</th>
+                        <th className="py-3 px-4">Qty</th>
+                        <th className="py-3 px-4">Total</th>
+                        <th className="py-3 px-4">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                      {filtered.map((ord) => (
+                        <tr key={ord.id} className="hover:bg-slate-50 dark:hover:bg-white/5">
+                          <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                            #{ord.order?.order_number || ord.order_id?.slice(0, 8)}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 max-w-xs">
+                              {ord.product?.name || 'Item'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">{ord.quantity}</td>
+                          <td className="py-3 px-4 font-bold">{formatPrice(ord.total_price)}</td>
+                          <td className="py-3 px-4">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                              {ord.order?.status || 'Confirmed'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+          </main>
+
         </div>
+
       </div>
     </div>
   )

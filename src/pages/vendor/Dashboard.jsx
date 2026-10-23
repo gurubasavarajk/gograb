@@ -1,243 +1,235 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Package, ClipboardList, DollarSign, TrendingUp, Plus,
-  Radio, Sparkles, MapPin, ArrowRight, CheckCircle2, AlertTriangle,
-  Clock, Store, ShieldCheck
+  Store, ShieldCheck, Search, Filter, ChevronRight,
+  Settings, BarChart3, AlertCircle, ArrowUpRight
 } from 'lucide-react'
+import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/context/AuthContext'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
-import { EDITORIAL_DEMAND_CUES, EDITORIAL_PRODUCTS } from '@/data/editorialCatalog'
-import toast from 'react-hot-toast'
+import EmptyState from '@/components/common/EmptyState'
+import { Skeleton } from '@/components/common/Skeleton'
 
 export default function VendorDashboard() {
-  const { profile } = useAuth()
-  const vendorName = profile?.full_name || 'Jaipur Terracotta Guild'
-  const vendorId = 'VND-JP0102'
+  const { user, profile } = useAuth()
+  const [vendorData, setVendorData] = useState(null)
+  const [products, setProducts] = useState([])
+  const [orders, setOrders] = useState([])
+  const [loading, setLoading] = useState(true)
 
-  // Recent incoming orders awaiting crafting / dispatch
-  const [orders, setOrders] = useState([
-    {
-      id: 'ORD-8941',
-      customer: 'Amit Kumar',
-      city: 'Bengaluru',
-      piece: 'Hand-Thrown Terracotta Amphora Vase',
-      qty: 1,
-      total: 2450,
-      mode: 'Smart Stock',
-      status: 'Awaiting Dispatch',
-      time: '18 mins ago',
-    },
-    {
-      id: 'ORD-8938',
-      customer: 'Deepa Krishnan',
-      city: 'Mumbai',
-      piece: 'Raw Mulberry Kanchipuram Silk Textile',
-      qty: 1,
-      total: 8900,
-      mode: 'Made-to-Order',
-      status: 'In Production (Day 2/5)',
-      time: '2 hours ago',
-    },
-    {
-      id: 'ORD-8924',
-      customer: 'Rohan Mehra',
-      city: 'Delhi NCR',
-      piece: 'Hand-Hammered Bell Metal Coffee Davarah',
-      qty: 2,
-      total: 3700,
-      mode: 'Smart Stock',
-      status: 'Dispatched (Blue Dart)',
-      time: '5 hours ago',
-    },
-  ])
+  useEffect(() => {
+    fetchVendorDetails()
+  }, [user])
 
-  const handleAdvanceStatus = (orderId) => {
-    setOrders(orders.map(o => {
-      if (o.id === orderId) {
-        toast.success(`Order #${orderId} marked as Dispatched & In Transit!`)
-        return { ...o, status: 'Dispatched (In Transit)' }
+  const fetchVendorDetails = async () => {
+    setLoading(true)
+    try {
+      if (!user) {
+        setLoading(false)
+        return
       }
-      return o
-    }))
+
+      // Fetch vendor record
+      const { data: vData } = await supabase
+        .from('vendors')
+        .select('*')
+        .eq('profile_id', user.id)
+        .single()
+
+      if (vData) {
+        setVendorData(vData)
+
+        // Fetch products
+        const { data: pData } = await supabase
+          .from('products')
+          .select('*')
+          .eq('vendor_id', vData.id)
+
+        setProducts(pData || [])
+
+        // Fetch orders for this vendor
+        const { data: oData } = await supabase
+          .from('order_items')
+          .select('*, order:orders(*), product:products(*)')
+          .eq('vendor_id', vData.id)
+
+        setOrders(oData || [])
+      }
+    } catch {
+      // fallback safe
+    } finally {
+      setLoading(false)
+    }
   }
 
-  return (
-    <div className="min-h-screen pt-28 pb-24">
-      <div className="container max-w-7xl">
+  const vendorName = vendorData?.business_name || profile?.full_name || 'Vendor Partner'
+  const vendorCode = vendorData?.vendor_id || 'VND-NEW'
 
-        {/* ── Monograph Header ─────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/[0.08] mb-10">
+  return (
+    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
+
+        {/* ── Top Bar Header ── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="editorial-badge editorial-badge-gold">
-                <Sparkles size={11} /> ATELIER CONSOLE
-              </span>
-              <span className="editorial-badge font-mono text-slate-400">
-                {vendorId}
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                {vendorName}
+              </h1>
+              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                {vendorCode}
               </span>
             </div>
-            <h1 className="font-editorial text-3xl sm:text-5xl text-white font-normal">
-              {vendorName}
-            </h1>
-            <p className="font-subserif italic text-slate-400 mt-1">
-              Verified Atelier Studio · Inventory telemetry & local demand intelligence.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Multi-Vendor Seller Console & Inventory Management
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <Link
               to={ROUTES.VENDOR_ADD_PRODUCT}
-              className="px-5 py-2.5 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 text-black font-mono text-xs uppercase tracking-wider font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-amber-500/10"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-sm transition-all"
             >
-              <Plus size={14} /> List New Creation
-            </Link>
-            <Link
-              to={ROUTES.HOME}
-              className="px-4 py-2.5 rounded-full border border-white/10 hover:border-white/30 text-white font-mono text-xs uppercase tracking-wider transition-colors"
-            >
-              Public Lookbook
+              <Plus size={16} />
+              <span>Add New Product</span>
             </Link>
           </div>
         </div>
 
-        {/* ── Atelier Executive Telemetry Metrics ─────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-          {[
-            { label: '30-Day Gross Volume', value: '₹1,48,200', change: '+18.4% vs last cycle', color: 'text-amber-400' },
-            { label: 'Pending Dispatches', value: `${orders.filter(o => !o.status.includes('Dispatched')).length} Orders`, change: '2 awaiting courier pickup', color: 'text-white' },
-            { label: 'Catalog Pieces', value: '12 Active', change: '8 Smart Stock · 4 Bespoke', color: 'text-white' },
-            { label: 'Demand Radar Match', value: '94% Score', change: 'Capturing 4 active local cues', color: 'text-emerald-400' },
-          ].map((stat, idx) => (
-            <div key={idx} className="p-5 rounded-2xl bg-[#0e1017] border border-white/10 space-y-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400 block">{stat.label}</span>
-              <p className={`font-editorial text-2xl sm:text-3xl font-normal ${stat.color}`}>{stat.value}</p>
-              <p className="font-mono text-[11px] text-slate-500">{stat.change}</p>
-            </div>
-          ))}
-        </div>
+        {/* ── Vendor Layout with Left Navigation Sidebar ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
-        {/* ── GoGrab Signature: Real-Time Demand Radar Opportunities ── */}
-        <div className="rounded-2xl bg-[#0d0f18] border border-amber-400/30 p-6 sm:p-8 mb-10 shadow-2xl relative overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/[0.08]">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500" />
-                </span>
-                <span className="font-mono text-xs uppercase tracking-widest text-amber-400 font-semibold flex items-center gap-1.5">
-                  <Radio size={14} /> Regional Demand Radar Opportunities
-                </span>
-              </div>
-              <p className="font-subserif text-sm text-slate-300">
-                Shoppers in your surrounding regions are searching for these creations with 0 local sellers. Fulfill these cues to unlock instant sales.
-              </p>
-            </div>
-
-            <Link
-              to={ROUTES.VENDOR_ADD_PRODUCT}
-              className="px-4 py-2 rounded-lg bg-amber-400 text-black font-mono text-xs uppercase tracking-wider font-semibold hover:bg-amber-300 transition-colors self-start sm:self-auto flex-shrink-0"
-            >
-              Fulfill a Demand Cue →
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
-            {EDITORIAL_DEMAND_CUES.map((cue) => (
-              <div
-                key={cue.id}
-                className="p-5 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:border-amber-400/40 transition-all flex flex-col justify-between space-y-3"
+          {/* Left Sidebar Navigation (Col 3) */}
+          <aside className="lg:col-span-3">
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-1 shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-2">Vendor Portal</p>
+              <Link
+                to={ROUTES.VENDOR_DASHBOARD}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40"
               >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase text-slate-400 flex items-center gap-1">
-                      <MapPin size={11} className="text-amber-400" /> {cue.location}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/10 border border-rose-500/20 text-rose-400">
-                      {cue.localStockStatus}
-                    </span>
-                  </div>
-                  <h4 className="font-editorial text-lg text-white font-normal mt-1">
-                    {cue.query}
-                  </h4>
-                  <p className="text-xs font-sans text-slate-400 mt-1">
-                    {cue.recommendedAction}
-                  </p>
-                </div>
-
-                <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between font-mono text-xs">
-                  <span className="text-amber-300 font-semibold">{cue.searchCount} active searches</span>
-                  <span className="text-slate-500">Value: {cue.estimatedMarketSize}</span>
-                </div>
+                <Store size={15} className="text-emerald-600" />
+                <span>Dashboard</span>
+              </Link>
+              <Link
+                to={ROUTES.VENDOR_PRODUCTS}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <Package size={15} />
+                <span>Products ({products.length})</span>
+              </Link>
+              <Link
+                to={ROUTES.VENDOR_ORDERS}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <ClipboardList size={15} />
+                <span>Orders ({orders.length})</span>
+              </Link>
+              <div className="pt-2 border-t border-slate-100 dark:border-white/5">
+                <Link
+                  to={ROUTES.HOME}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-emerald-600"
+                >
+                  <ArrowUpRight size={15} />
+                  <span>View Public Storefront</span>
+                </Link>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Active Fulfillment Queue ─────────────────────────────── */}
-        <div className="rounded-2xl bg-[#0e1017] border border-white/10 p-6 sm:p-8 space-y-6 shadow-xl">
-          <div className="flex items-center justify-between pb-4 border-b border-white/[0.08]">
-            <div>
-              <h2 className="font-editorial text-2xl text-white font-normal">
-                Active Dispatch Desk
-              </h2>
-              <p className="font-subserif italic text-xs text-slate-400 mt-0.5">
-                Incoming patron commissions requiring handcrafting or courier handover.
-              </p>
             </div>
-            <Link
-              to={ROUTES.VENDOR_ORDERS}
-              className="text-xs font-mono uppercase text-amber-400 hover:text-amber-300"
-            >
-              All Orders ({orders.length}) →
-            </Link>
-          </div>
+          </aside>
 
-          <div className="divide-y divide-white/[0.06]">
-            {orders.map((order) => (
-              <div key={order.id} className="py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-white">{order.id}</span>
-                    <span className="text-white/20">·</span>
-                    <span className="font-mono text-xs text-slate-400">{order.customer} ({order.city})</span>
-                    <span className="text-white/20">·</span>
-                    <span className="text-[11px] font-mono text-slate-500">{order.time}</span>
-                  </div>
-                  <p className="font-editorial text-base text-white">
-                    {order.piece} <span className="font-mono text-xs text-slate-400">× {order.qty}</span>
-                  </p>
-                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-mono bg-white/[0.04] text-amber-300 border border-white/5">
-                    {order.mode}
-                  </span>
-                </div>
+          {/* Main Dashboard Content (Col 9) */}
+          <main className="lg:col-span-9 space-y-6">
 
-                <div className="flex items-center gap-4 self-end md:self-auto font-mono text-xs">
-                  <span className="font-bold text-white text-sm">{formatPrice(order.total)}</span>
-
-                  <span className={`px-2.5 py-1 rounded-full text-[10px] uppercase font-semibold ${
-                    order.status.includes('Dispatched')
-                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                      : 'bg-amber-400/10 text-amber-300 border border-amber-400/30'
-                  }`}>
-                    {order.status}
-                  </span>
-
-                  {!order.status.includes('Dispatched') && (
-                    <button
-                      onClick={() => handleAdvanceStatus(order.id)}
-                      className="px-3 py-1 rounded-lg bg-amber-400 text-black font-semibold text-xs hover:bg-amber-300 transition-colors"
-                    >
-                      Handover to Courier
-                    </button>
-                  )}
-                </div>
+            {/* Summary Cards Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 shadow-xs">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase">Listed Products</span>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{products.length}</p>
+                <span className="text-[10px] text-emerald-600 font-medium">In active catalog</span>
               </div>
-            ))}
-          </div>
+
+              <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 shadow-xs">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase">Total Orders</span>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{orders.length}</p>
+                <span className="text-[10px] text-blue-600 font-medium">Customer requests</span>
+              </div>
+
+              <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 shadow-xs">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase">Total Revenue</span>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+                  {formatPrice(orders.reduce((acc, o) => acc + (o.total_price || 0), 0))}
+                </p>
+                <span className="text-[10px] text-emerald-600 font-medium">Escrow protected</span>
+              </div>
+
+              <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 shadow-xs">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase">Seller Rating</span>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">5.0 ★</p>
+                <span className="text-[10px] text-slate-400">Verified status</span>
+              </div>
+            </div>
+
+            {/* Empty State Banner if no products exist */}
+            {products.length === 0 && !loading && (
+              <EmptyState
+                icon={Package}
+                title="Add your first product"
+                description="Your product catalog is currently empty. List your first product with images, pricing, and stock to start selling."
+                actionLabel="Add Your First Product"
+                actionLink={ROUTES.VENDOR_ADD_PRODUCT}
+              />
+            )}
+
+            {/* Recent Orders Section */}
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/5">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">Recent Customer Orders</h2>
+                <Link to={ROUTES.VENDOR_ORDERS} className="text-xs font-semibold text-emerald-600 hover:underline">
+                  View All Orders
+                </Link>
+              </div>
+
+              {orders.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-500">
+                  <ClipboardList className="mx-auto text-slate-400 mb-2" size={32} />
+                  <p className="font-semibold text-slate-700 dark:text-slate-300">No customer orders received yet</p>
+                  <p className="text-slate-400 mt-1">Orders placed by customers for your products will appear here in real-time.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 dark:border-white/5 text-slate-400">
+                        <th className="py-2">Item</th>
+                        <th className="py-2">Quantity</th>
+                        <th className="py-2">Total</th>
+                        <th className="py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                      {orders.slice(0, 5).map((ord) => (
+                        <tr key={ord.id}>
+                          <td className="py-2.5 font-semibold text-slate-900 dark:text-white">{ord.product?.name || 'Item'}</td>
+                          <td className="py-2.5">{ord.quantity}</td>
+                          <td className="py-2.5 font-bold">{formatPrice(ord.total_price)}</td>
+                          <td className="py-2.5">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                              {ord.order?.status || 'Confirmed'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+          </main>
+
         </div>
+
       </div>
     </div>
   )

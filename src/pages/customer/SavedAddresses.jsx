@@ -1,305 +1,296 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MapPin, Plus, Trash2, CheckCircle2, ArrowLeft, Sparkles, Building, Home } from 'lucide-react'
+import { MapPin, Plus, Trash2, CheckCircle2, ArrowLeft, Building, Home, User, Package, Heart } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/constants/routes'
+import EmptyState from '@/components/common/EmptyState'
 import toast from 'react-hot-toast'
 
 export default function SavedAddresses() {
   const { profile } = useAuth()
-  const [addresses, setAddresses] = useState([
-    {
-      id: 'addr-1',
-      label: 'Home Atelier',
-      name: profile?.full_name || 'Amit Kumar',
-      phone: '+91 98765 43212',
-      line1: '74, Heritage Orchard, 4th Cross',
-      line2: 'Indiranagar Stage 2',
-      city: 'Bengaluru',
-      state: 'Karnataka',
-      pincode: '560038',
-      isDefault: true,
-    },
-    {
-      id: 'addr-2',
-      label: 'Design Studio',
-      name: profile?.full_name || 'Amit Kumar',
-      phone: '+91 98765 43212',
-      line1: '12B, Silk Weavers Lane',
-      line2: 'Koramangala 3rd Block',
-      city: 'Bengaluru',
-      state: 'Karnataka',
-      pincode: '560034',
-      isDefault: false,
-    },
-  ])
-
+  const [addresses, setAddresses] = useState([])
   const [showAddForm, setShowAddForm] = useState(false)
   const [form, setForm] = useState({
-    label: 'Studio',
+    label: 'Home',
     name: profile?.full_name || '',
-    phone: '',
+    phone: profile?.phone || '',
     line1: '',
     line2: '',
-    city: 'Bengaluru',
-    state: 'Karnataka',
+    city: '',
+    state: '',
     pincode: '',
     isDefault: false,
   })
 
   const handleSetDefault = (id) => {
-    setAddresses(addresses.map(a => ({ ...a, isDefault: a.id === id })))
-    toast.success('Default delivery coordinates updated')
+    setAddresses(addresses.map((a) => ({ ...a, isDefault: a.id === id })))
+    toast.success('Default delivery address updated')
   }
 
   const handleDelete = (id) => {
-    if (addresses.length === 1) {
-      toast.error('You must keep at least one delivery coordinate')
-      return
-    }
-    setAddresses(addresses.filter(a => a.id !== id))
-    toast.success('Address removed from dossier')
+    setAddresses(addresses.filter((a) => a.id !== id))
+    toast.success('Address removed')
   }
 
-  const handleSave = (e) => {
+  const handleAddAddress = (e) => {
     e.preventDefault()
-    if (!form.line1 || !form.pincode || !form.phone) {
-      toast.error('Please complete all required fields')
+    if (!form.name || !form.line1 || !form.city || !form.pincode) {
+      toast.error('Please fill all required address fields')
       return
     }
+
     const newAddr = {
       id: `addr-${Date.now()}`,
       ...form,
-      name: form.name || profile?.full_name || 'Patron',
+      isDefault: addresses.length === 0 ? true : form.isDefault,
     }
-    if (form.isDefault) {
-      setAddresses([...addresses.map(a => ({ ...a, isDefault: false })), newAddr])
-    } else {
-      setAddresses([...addresses, newAddr])
-    }
+
+    setAddresses([...addresses, newAddr])
     setShowAddForm(false)
-    toast.success('New delivery coordinates added!')
+    setForm({
+      label: 'Home',
+      name: profile?.full_name || '',
+      phone: '',
+      line1: '',
+      line2: '',
+      city: '',
+      state: '',
+      pincode: '',
+      isDefault: false,
+    })
+    toast.success('Address saved successfully!')
   }
 
   return (
-    <div className="min-h-screen pt-28 pb-24">
-      <div className="container max-w-5xl">
+    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
 
-        {/* ── Monograph Header ─────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/[0.08] mb-10">
+        {/* ── Page Header ── */}
+        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
           <div>
-            <span className="editorial-badge editorial-badge-gold mb-2">
-              <Sparkles size={11} /> PATRON DOSSIER
-            </span>
-            <h1 className="font-editorial text-3xl sm:text-5xl text-white font-normal">
-              Delivery Coordinates
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              Saved Delivery Addresses
             </h1>
-            <p className="font-subserif italic text-slate-400 mt-1">
-              Locations registered for white-glove artisan package delivery.
-            </p>
+            <p className="text-xs text-slate-500">Manage delivery locations and recipient details</p>
           </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setShowAddForm(!showAddForm)}
-              className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 text-black font-mono text-xs uppercase tracking-wider font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-amber-500/10"
-            >
-              <Plus size={14} /> New Coordinate
-            </button>
-            <Link
-              to={ROUTES.CUSTOMER_DASHBOARD}
-              className="text-xs font-mono uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-1.5"
-            >
-              <ArrowLeft size={13} /> Dossier
-            </Link>
-          </div>
+          <button
+            onClick={() => setShowAddForm(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+          >
+            <Plus size={15} />
+            <span>Add New Address</span>
+          </button>
         </div>
 
-        {/* ── Inline Add Form ──────────────────────────────────────── */}
-        {showAddForm && (
-          <form onSubmit={handleSave} className="p-6 sm:p-8 rounded-2xl bg-[#0e1017] border border-amber-400/40 mb-10 space-y-6 animate-slide-down shadow-2xl">
-            <h3 className="font-editorial text-2xl text-white font-normal">
-              Register New Delivery Location
-            </h3>
+        {/* ── Grid with Account Sidebar ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs">
-              <div>
-                <label className="text-slate-400 block mb-1">Location Label</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Atelier Studio"
-                  value={form.label}
-                  onChange={(e) => setForm({ ...form, label: e.target.value })}
-                  className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white"
-                />
-              </div>
-              <div>
-                <label className="text-slate-400 block mb-1">Recipient Name</label>
-                <input
-                  type="text"
-                  placeholder="Full Name"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white"
-                />
-              </div>
-              <div>
-                <label className="text-slate-400 block mb-1">Contact Phone</label>
-                <input
-                  type="tel"
-                  placeholder="+91 98765 00000"
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white"
-                  required
-                />
-              </div>
+          {/* Account Sidebar (Col 3) */}
+          <aside className="lg:col-span-3">
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-1 shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-2">Account Navigation</p>
+              <Link
+                to={ROUTES.CUSTOMER_DASHBOARD}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <User size={15} />
+                <span>My Profile</span>
+              </Link>
+              <Link
+                to={ROUTES.ORDER_HISTORY}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <Package size={15} />
+                <span>My Orders</span>
+              </Link>
+              <Link
+                to={ROUTES.WISHLIST}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <Heart size={15} />
+                <span>My Wishlist</span>
+              </Link>
+              <Link
+                to={ROUTES.SAVED_ADDRESSES}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40"
+              >
+                <MapPin size={15} className="text-emerald-600" />
+                <span>Saved Addresses</span>
+              </Link>
             </div>
+          </aside>
 
-            <div className="space-y-4 font-mono text-xs">
-              <div>
-                <label className="text-slate-400 block mb-1">Address Line 1</label>
-                <input
-                  type="text"
-                  placeholder="House/Apartment/Studio Number, Street Name"
-                  value={form.line1}
-                  onChange={(e) => setForm({ ...form, line1: e.target.value })}
-                  className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white"
-                  required
-                />
-              </div>
-              <div>
-                <label className="text-slate-400 block mb-1">Address Line 2 (Landmark)</label>
-                <input
-                  type="text"
-                  placeholder="Cross Road, Stage, Landmark"
-                  value={form.line2}
-                  onChange={(e) => setForm({ ...form, line2: e.target.value })}
-                  className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-slate-400 block mb-1">City</label>
-                  <input
-                    type="text"
-                    value={form.city}
-                    onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white"
-                    required
-                  />
+          {/* Main Content (Col 9) */}
+          <main className="lg:col-span-9 space-y-6">
+
+            {/* Add Address Form Modal / Box */}
+            {showAddForm && (
+              <div className="bg-white dark:bg-[#141724] border border-emerald-500/30 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/5">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Add Delivery Address</h3>
+                  <button
+                    onClick={() => setShowAddForm(false)}
+                    className="text-xs text-slate-400 hover:text-slate-600"
+                  >
+                    Cancel
+                  </button>
                 </div>
-                <div>
-                  <label className="text-slate-400 block mb-1">State</label>
-                  <input
-                    type="text"
-                    value={form.state}
-                    onChange={(e) => setForm({ ...form, state: e.target.value })}
-                    className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="text-slate-400 block mb-1">Pincode</label>
-                  <input
-                    type="text"
-                    placeholder="560001"
-                    value={form.pincode}
-                    onChange={(e) => setForm({ ...form, pincode: e.target.value })}
-                    className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white"
-                    required
-                  />
-                </div>
-              </div>
-            </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <label className="flex items-center gap-2 text-xs font-mono text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.isDefault}
-                  onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
-                  className="rounded border-white/20 text-amber-400"
-                />
-                Set as Primary Destination Coordinate
-              </label>
-
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddForm(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-mono text-slate-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-amber-400 text-black font-mono text-xs uppercase font-semibold hover:bg-amber-300"
-                >
-                  Save Coordinate
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
-
-        {/* ── Address Cards Matrix ─────────────────────────────────── */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {addresses.map((addr) => (
-            <div
-              key={addr.id}
-              className={`p-6 rounded-2xl bg-[#0e1017] border transition-all space-y-4 flex flex-col justify-between ${
-                addr.isDefault
-                  ? 'border-amber-400/50 shadow-xl shadow-amber-400/5'
-                  : 'border-white/10 hover:border-white/25'
-              }`}
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="editorial-badge editorial-badge-gold">
-                    {addr.label}
-                  </span>
-                  {addr.isDefault ? (
-                    <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <CheckCircle2 size={12} /> Default
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => handleSetDefault(addr.id)}
-                      className="text-[10px] font-mono text-slate-400 hover:text-amber-300 transition-colors"
+                <form onSubmit={handleAddAddress} className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">Address Label</label>
+                    <select
+                      value={form.label}
+                      onChange={(e) => setForm({ ...form, label: e.target.value })}
+                      className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
                     >
-                      Make Default
+                      <option value="Home">Home</option>
+                      <option value="Office / Work">Office / Work</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">Recipient Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">Phone Number *</label>
+                    <input
+                      type="text"
+                      required
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">PIN Code *</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={6}
+                      value={form.pincode}
+                      onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+                      className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">Address Line 1 *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Flat / House No., Building Name, Street"
+                      value={form.line1}
+                      onChange={(e) => setForm({ ...form, line1: e.target.value })}
+                      className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">City *</label>
+                    <input
+                      type="text"
+                      required
+                      value={form.city}
+                      onChange={(e) => setForm({ ...form, city: e.target.value })}
+                      className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">State *</label>
+                    <input
+                      type="text"
+                      required
+                      value={form.state}
+                      onChange={(e) => setForm({ ...form, state: e.target.value })}
+                      className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 pt-2 flex items-center justify-end gap-2">
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+                    >
+                      Save Address
                     </button>
-                  )}
-                </div>
-
-                <div>
-                  <h3 className="font-editorial text-xl text-white font-normal">{addr.name}</h3>
-                  <p className="text-xs text-slate-300 leading-relaxed font-sans mt-1">
-                    {addr.line1}, {addr.line2}<br />
-                    {addr.city}, {addr.state} — {addr.pincode}
-                  </p>
-                  <p className="text-xs font-mono text-slate-500 mt-2">
-                    Contact: {addr.phone}
-                  </p>
-                </div>
+                  </div>
+                </form>
               </div>
+            )}
 
-              <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between font-mono text-xs">
-                <span className="text-slate-500 text-[11px] flex items-center gap-1">
-                  <MapPin size={12} className="text-amber-400" /> Insured Delivery Zone
-                </span>
-                <button
-                  onClick={() => handleDelete(addr.id)}
-                  className="text-slate-500 hover:text-rose-400 transition-colors p-1"
-                  aria-label="Remove"
-                >
-                  <Trash2 size={14} />
-                </button>
+            {/* List or Empty State */}
+            {addresses.length === 0 && !showAddForm ? (
+              <EmptyState
+                icon={MapPin}
+                title="No saved addresses yet"
+                description="Save your delivery locations for faster, one-click checkout."
+                actionLabel="Add New Address"
+                onAction={() => setShowAddForm(true)}
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {addresses.map((addr) => (
+                  <div
+                    key={addr.id}
+                    className={`bg-white dark:bg-[#141724] border rounded-2xl p-5 shadow-xs space-y-3 ${
+                      addr.isDefault ? 'border-emerald-600' : 'border-slate-200 dark:border-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300">
+                        {addr.label}
+                      </span>
+                      {addr.isDefault && (
+                        <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                          <CheckCircle2 size={13} /> Default
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-xs space-y-1 text-slate-600 dark:text-slate-300">
+                      <p className="font-bold text-slate-900 dark:text-white">{addr.name}</p>
+                      <p>{addr.line1}</p>
+                      <p>{addr.city}, {addr.state} - {addr.pincode}</p>
+                      <p>Phone: {addr.phone}</p>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex items-center justify-between text-xs">
+                      {!addr.isDefault && (
+                        <button
+                          onClick={() => handleSetDefault(addr.id)}
+                          className="text-emerald-600 hover:underline font-semibold"
+                        >
+                          Set as Default
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleDelete(addr.id)}
+                        className="text-rose-500 hover:text-rose-600 ml-auto flex items-center gap-1"
+                      >
+                        <Trash2 size={13} /> Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>
-          ))}
+            )}
+
+          </main>
+
         </div>
+
       </div>
     </div>
   )

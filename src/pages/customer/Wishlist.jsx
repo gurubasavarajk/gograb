@@ -1,161 +1,146 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, ShoppingBag, Trash2, ArrowLeft, Sparkles, Share2 } from 'lucide-react'
+import { Heart, ShoppingBag, Trash2, ArrowLeft, ArrowRight, User, Package, MapPin } from 'lucide-react'
 import { useWishlist } from '@/hooks/useWishlist'
 import { useCart } from '@/hooks/useCart'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
-import { EDITORIAL_PRODUCTS } from '@/data/editorialCatalog'
+import EmptyState from '@/components/common/EmptyState'
 import toast from 'react-hot-toast'
 
 export default function Wishlist() {
   const { items, removeFromWishlist } = useWishlist()
   const { addToCart } = useCart()
 
-  // Gracefully fallback to demo wishlist items if empty for demonstration
-  const displayItems = items && items.length > 0
-    ? items
-    : [
-        {
-          id: 'wish-01',
-          product_id: EDITORIAL_PRODUCTS[1].id,
-          product: EDITORIAL_PRODUCTS[1],
-        },
-        {
-          id: 'wish-02',
-          product_id: EDITORIAL_PRODUCTS[3].id,
-          product: EDITORIAL_PRODUCTS[3],
-        },
-        {
-          id: 'wish-03',
-          product_id: EDITORIAL_PRODUCTS[5].id,
-          product: EDITORIAL_PRODUCTS[5],
-        },
-      ]
-
   const handleMoveToCart = async (product) => {
+    if (!product) return
     await addToCart(product.id, 1)
     await removeFromWishlist(product.id)
-    toast.success(`"${product.name}" moved to your atelier bag!`)
+    toast.success(`"${product.name}" moved to cart!`)
   }
 
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href)
-      toast.success('Private lookboard link copied to clipboard!')
-    }
-  }
+  const wishlistItems = items || []
 
   return (
-    <div className="min-h-screen pt-28 pb-24">
-      <div className="container max-w-7xl">
+    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
 
-        {/* ── Monograph Header ─────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-white/[0.08] mb-10">
+        {/* ── Page Header ── */}
+        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
           <div>
-            <span className="editorial-badge editorial-badge-gold mb-2">
-              <Sparkles size={11} /> PRIVATE CURATION ARCHIVE
-            </span>
-            <h1 className="font-editorial text-3xl sm:text-5xl text-white font-normal">
-              The Private Lookboard
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              My Wishlist ({wishlistItems.length})
             </h1>
-            <p className="font-subserif italic text-slate-400 mt-1">
-              Your saved artisanal pieces, bespoke commissions, and future acquisitions.
-            </p>
+            <p className="text-xs text-slate-500">Your shortlisted products saved for later</p>
           </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleShare}
-              className="px-4 py-2 rounded-full border border-white/10 hover:border-white/30 text-xs font-mono text-slate-300 flex items-center gap-1.5 transition-colors"
-            >
-              <Share2 size={13} /> Share Lookboard
-            </button>
-            <Link
-              to={ROUTES.HOME}
-              className="text-xs font-mono uppercase tracking-wider text-amber-400 hover:text-amber-300 flex items-center gap-1.5"
-            >
-              <ArrowLeft size={13} /> Lookbook
-            </Link>
-          </div>
+          <Link
+            to={ROUTES.HOME}
+            className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
+          >
+            <ArrowLeft size={14} /> Continue Shopping
+          </Link>
         </div>
 
-        {/* ── Lookboard Grid ───────────────────────────────────────── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-          {displayItems.map((item) => {
-            const product = item.product || {}
-            const imageUrl = product.images?.[0] || 'https://images.unsplash.com/photo-1612196808214-b8e1d6145a8c?q=80&w=1200&auto=format&fit=crop'
-            const isMadeToOrder = product.inventory_mode === 'made_to_order'
+        {/* ── Grid with Account Sidebar ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
-            return (
-              <div
-                key={item.id}
-                className="group rounded-2xl bg-[#0e1017] border border-white/10 overflow-hidden flex flex-col justify-between hover:border-amber-400/30 transition-all shadow-xl"
+          {/* Account Sidebar (Col 3) */}
+          <aside className="lg:col-span-3">
+            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-1 shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-2">Account Navigation</p>
+              <Link
+                to={ROUTES.CUSTOMER_DASHBOARD}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
               >
-                <div>
-                  {/* Image Viewport */}
-                  <Link
-                    to={`/products/${product.id}`}
-                    className="relative aspect-product block overflow-hidden bg-[#11131a]"
-                  >
-                    <img
-                      src={imageUrl}
-                      alt={product.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                    />
+                <User size={15} />
+                <span>My Profile</span>
+              </Link>
+              <Link
+                to={ROUTES.ORDER_HISTORY}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+              >
+                <Package size={15} />
+                <span>My Orders</span>
+              </Link>
+              <Link
+                to={ROUTES.WISHLIST}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40"
+              >
+                <Heart size={15} className="fill-emerald-600 text-emerald-600" />
+                <span>My Wishlist ({wishlistItems.length})</span>
+              </Link>
+            </div>
+          </aside>
 
-                    {/* Stock status */}
-                    <span className="absolute bottom-3 left-3 px-2.5 py-0.5 bg-black/80 backdrop-blur-md rounded font-mono text-[9px] uppercase tracking-widest text-amber-300 border border-amber-400/20">
-                      {isMadeToOrder ? '✦ Bespoke Crafting' : `✦ Stock: ${product.stock} Units`}
-                    </span>
+          {/* Main Wishlist Content (Col 9) */}
+          <main className="lg:col-span-9">
+            {wishlistItems.length === 0 ? (
+              <EmptyState
+                icon={Heart}
+                title="Your wishlist is empty"
+                description="Save items you love by tapping the heart icon on any product card while browsing."
+                actionLabel="Explore Products"
+                actionLink={ROUTES.HOME}
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {wishlistItems.map((item) => {
+                  const product = item.product || item
+                  const image = Array.isArray(product.images) && product.images.length > 0
+                    ? product.images[0]
+                    : product.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=800'
 
-                    {/* Remove Icon */}
-                    <button
-                      onClick={(e) => {
-                        e.preventDefault()
-                        removeFromWishlist(product.id)
-                      }}
-                      className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md text-slate-400 hover:text-rose-400 flex items-center justify-center transition-colors border border-white/10"
-                      aria-label="Remove piece"
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
                     >
-                      <Trash2 size={13} />
-                    </button>
-                  </Link>
+                      <div>
+                        <div className="relative pt-[100%] bg-slate-100 dark:bg-slate-900">
+                          <img src={image} alt={product.name} className="absolute inset-0 w-full h-full object-cover" />
+                          <button
+                            onClick={() => removeFromWishlist(product.id)}
+                            className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/80 dark:bg-black/40 text-rose-500 hover:bg-white flex items-center justify-center transition-all"
+                            title="Remove from wishlist"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
 
-                  {/* Info */}
-                  <div className="p-5 space-y-1">
-                    <span className="font-mono text-[10px] uppercase tracking-widest text-amber-400 truncate block">
-                      {product.vendor?.business_name || 'Artisan Guild'}
-                    </span>
-                    <Link to={`/products/${product.id}`}>
-                      <h3 className="font-editorial text-lg text-white font-normal hover:text-amber-300 transition-colors line-clamp-1">
-                        {product.name}
-                      </h3>
-                    </Link>
-                    {product.tagline && (
-                      <p className="font-subserif italic text-xs text-slate-400 line-clamp-1">
-                        {product.tagline}
-                      </p>
-                    )}
-                  </div>
-                </div>
+                        <div className="p-4 space-y-1">
+                          <p className="text-xs text-slate-400">
+                            {product.vendor?.business_name || 'Verified Marketplace Vendor'}
+                          </p>
+                          <Link
+                            to={`/products/${product.id}`}
+                            className="text-sm font-semibold text-slate-900 dark:text-white hover:text-emerald-600 line-clamp-2"
+                          >
+                            {product.name}
+                          </Link>
+                          <p className="text-base font-bold text-slate-900 dark:text-white pt-1">
+                            {formatPrice(product.price)}
+                          </p>
+                        </div>
+                      </div>
 
-                {/* Footer Action */}
-                <div className="p-5 pt-0 border-t border-white/[0.06] mt-4 flex items-center justify-between">
-                  <span className="font-mono text-base font-bold text-white">
-                    {formatPrice(product.price)}
-                  </span>
-                  <button
-                    onClick={() => handleMoveToCart(product)}
-                    className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-mono text-xs uppercase tracking-wider font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-amber-500/10"
-                  >
-                    <ShoppingBag size={12} /> Move to Bag
-                  </button>
-                </div>
+                      <div className="p-4 pt-0">
+                        <button
+                          onClick={() => handleMoveToCart(product)}
+                          className="w-full py-2 px-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        >
+                          <ShoppingBag size={14} />
+                          <span>Move to Cart</span>
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
-            )
-          })}
+            )}
+          </main>
+
         </div>
+
       </div>
     </div>
   )
