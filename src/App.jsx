@@ -1,0 +1,193 @@
+import { Suspense, lazy } from 'react'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { Toaster } from 'react-hot-toast'
+import { AuthProvider } from '@/context/AuthContext'
+import { ProtectedRoute, GuestRoute } from '@/components/auth/ProtectedRoute'
+import { ROUTES } from '@/constants/routes'
+import Navbar from '@/components/layout/Navbar'
+import Footer from '@/components/layout/Footer'
+
+// ── Lazy-loaded pages ──────────────────────────────────────────
+const Home            = lazy(() => import('@/pages/Home'))
+
+// Customer auth
+const CustomerLogin   = lazy(() => import('@/pages/customer/Login'))
+const CustomerSignup  = lazy(() => import('@/pages/customer/Signup'))
+
+// Vendor auth
+const VendorLogin     = lazy(() => import('@/pages/vendor/Login'))
+const VendorSignup    = lazy(() => import('@/pages/vendor/Signup'))
+
+// Customer pages (lazy — loaded on demand)
+const ProductDetail   = lazy(() => import('@/pages/customer/ProductDetail'))
+const Cart            = lazy(() => import('@/pages/customer/Cart'))
+const Wishlist        = lazy(() => import('@/pages/customer/Wishlist'))
+const Checkout        = lazy(() => import('@/pages/customer/Checkout'))
+const OrderHistory    = lazy(() => import('@/pages/customer/OrderHistory'))
+const OrderTracking   = lazy(() => import('@/pages/customer/OrderTracking'))
+const SavedAddresses  = lazy(() => import('@/pages/customer/SavedAddresses'))
+const CustomerDash    = lazy(() => import('@/pages/customer/Dashboard'))
+
+// Vendor pages
+const VendorDashboard = lazy(() => import('@/pages/vendor/Dashboard'))
+const VendorProducts  = lazy(() => import('@/pages/vendor/Products'))
+const AddProduct      = lazy(() => import('@/pages/vendor/AddProduct'))
+const EditProduct     = lazy(() => import('@/pages/vendor/EditProduct'))
+const VendorOrders    = lazy(() => import('@/pages/vendor/Orders'))
+
+// ── Page Loader ───────────────────────────────────────────────
+function PageLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-12 h-12 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
+        <p className="text-slate-400 text-sm">Loading…</p>
+      </div>
+    </div>
+  )
+}
+
+// ── Layout wrappers ───────────────────────────────────────────
+function PublicLayout({ children }) {
+  return (
+    <>
+      <Navbar />
+      <main>{children}</main>
+      <Footer />
+    </>
+  )
+}
+
+function AuthLayout({ children }) {
+  // No navbar/footer for auth pages
+  return <main className="min-h-screen">{children}</main>
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+
+            {/* ── Public Routes ── */}
+            <Route path={ROUTES.HOME} element={
+              <PublicLayout><Home /></PublicLayout>
+            } />
+            <Route path={ROUTES.PRODUCT_DETAIL} element={
+              <PublicLayout><ProductDetail /></PublicLayout>
+            } />
+
+            {/* ── Customer Auth (Guest-only) ── */}
+            <Route path={ROUTES.CUSTOMER_LOGIN} element={
+              <AuthLayout><GuestRoute><CustomerLogin /></GuestRoute></AuthLayout>
+            } />
+            <Route path={ROUTES.CUSTOMER_SIGNUP} element={
+              <AuthLayout><GuestRoute><CustomerSignup /></GuestRoute></AuthLayout>
+            } />
+
+            {/* ── Vendor Auth (Guest-only) ── */}
+            <Route path={ROUTES.VENDOR_LOGIN} element={
+              <AuthLayout><GuestRoute><VendorLogin /></GuestRoute></AuthLayout>
+            } />
+            <Route path={ROUTES.VENDOR_SIGNUP} element={
+              <AuthLayout><GuestRoute><VendorSignup /></GuestRoute></AuthLayout>
+            } />
+
+            {/* ── Customer Protected Routes ── */}
+            <Route path={ROUTES.CUSTOMER_DASHBOARD} element={
+              <ProtectedRoute requiredRole="customer">
+                <PublicLayout><CustomerDash /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.CART} element={
+              <ProtectedRoute requiredRole="customer">
+                <PublicLayout><Cart /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.WISHLIST} element={
+              <ProtectedRoute requiredRole="customer">
+                <PublicLayout><Wishlist /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.CHECKOUT} element={
+              <ProtectedRoute requiredRole="customer">
+                <PublicLayout><Checkout /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.ORDER_HISTORY} element={
+              <ProtectedRoute requiredRole="customer">
+                <PublicLayout><OrderHistory /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.ORDER_TRACKING} element={
+              <ProtectedRoute requiredRole="customer">
+                <PublicLayout><OrderTracking /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.SAVED_ADDRESSES} element={
+              <ProtectedRoute requiredRole="customer">
+                <PublicLayout><SavedAddresses /></PublicLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* ── Vendor Protected Routes ── */}
+            <Route path={ROUTES.VENDOR_DASHBOARD} element={
+              <ProtectedRoute requiredRole="vendor">
+                <PublicLayout><VendorDashboard /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.VENDOR_PRODUCTS} element={
+              <ProtectedRoute requiredRole="vendor">
+                <PublicLayout><VendorProducts /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.VENDOR_ADD_PRODUCT} element={
+              <ProtectedRoute requiredRole="vendor">
+                <PublicLayout><AddProduct /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.VENDOR_EDIT_PRODUCT} element={
+              <ProtectedRoute requiredRole="vendor">
+                <PublicLayout><EditProduct /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.VENDOR_ORDERS} element={
+              <ProtectedRoute requiredRole="vendor">
+                <PublicLayout><VendorOrders /></PublicLayout>
+              </ProtectedRoute>
+            } />
+
+            {/* ── 404 ── */}
+            <Route path="*" element={
+              <PublicLayout>
+                <div className="min-h-screen flex items-center justify-center pt-16">
+                  <div className="text-center space-y-4">
+                    <div className="text-8xl">404</div>
+                    <h1 className="font-display text-3xl font-bold">Page Not Found</h1>
+                    <p className="text-slate-400">The page you're looking for doesn't exist.</p>
+                    <a href="/" className="btn btn-primary inline-flex mt-4">Go Home</a>
+                  </div>
+                </div>
+              </PublicLayout>
+            } />
+          </Routes>
+        </Suspense>
+
+        {/* ── Global Toast Notifications ── */}
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            style: {
+              background: '#1e293b',
+              color: '#f8fafc',
+              border: '1px solid #334155',
+              borderRadius: '0.75rem',
+            },
+            success: { iconTheme: { primary: '#f97316', secondary: '#fff' } },
+          }}
+        />
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
