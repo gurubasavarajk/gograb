@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import {
   Plus, Edit2, Trash2, Eye, EyeOff, Search,
   Package, MoreVertical, Upload, ArrowRight,
-  Filter, Sparkles, ChevronDown
+  Filter, Sparkles, ChevronDown, Copy, AlertCircle,
+  Archive, RotateCcw
 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/context/AuthContext'
@@ -12,7 +13,11 @@ import { ROUTES } from '@/constants/routes'
 import { FIXED_CATEGORIES } from '@/constants/categories'
 import { StatusBadge, EmptyState } from '@/components/ui'
 import ImagePlaceholder from '@/components/common/ImagePlaceholder'
-import { TableRowSkeleton } from '@/components/common/Skeleton'
+import BulkImportModal from '@/components/vendor/BulkImportModal'
+import {
+  publishProduct, pauseProduct, archiveProduct, restoreProduct,
+  duplicateProduct, deleteProduct
+} from '@/api/productsApi'
 import toast from 'react-hot-toast'
 
 export default function VendorProducts() {
@@ -22,10 +27,12 @@ export default function VendorProducts() {
   const [vendorData, setVendorData] = useState(null)
 
   // Filters & Tabs
-  const [activeTab, setActiveTab] = useState('All') // 'All' | 'Active' | 'Out of Stock' | 'Draft'
+  // 7 Tabs: All, Active, Draft, Paused, Out of Stock, Pending Review, Rejected
+  const [activeTab, setActiveTab] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [activeMenuId, setActiveMenuId] = useState(null)
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false)
 
   useEffect(() => {
     fetchVendorProducts()
@@ -39,12 +46,6 @@ export default function VendorProducts() {
         return
       }
 
-      if (!import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
-        setProducts([])
-        setLoading(false)
-        return
-      }
-
       const { data: vData } = await supabase
         .from('vendors')
         .select('*')
@@ -53,78 +54,138 @@ export default function VendorProducts() {
 
       if (vData) {
         setVendorData(vData)
-        const { data: pData } = await supabase
+        const { data: pData, error: pError } = await supabase
           .from('products')
-          .select('*')
+          .select(`
+            *,
+            product_images ( id, public_url, is_primary, sort_order )
+          `)
           .eq('vendor_id', vData.id)
+          .is('deleted_at', null)
           .order('created_at', { ascending: false })
 
-        setProducts(pData || [])
+        if (!pError && pData) {
+          setProducts(pData)
+        } else {
+          setProducts([])
+        }
       }
-    } catch {
-      // safe fallback
+    } catch (err) {
+      console.warn('Failed to load vendor products:', err)
+      setProducts([])
     } finally {
       setLoading(false)
     }
   }
 
-  const handleToggleActive = async (id, currentStatus) => {
+  // ── Actions ────────────────────────────────────────────────────────────────
+  const handleToggleActive = async (product) => {
+    const isLive = product.status === 'active' || (product.is_active && product.status !== 'paused')
+    const action = isLive ? 'pause' : 'activate'
+    
     try {
-      if (supabase && !import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
-        await supabase
-          .from('products')
-          .update({ is_active: !currentStatus })
-          .eq('id', id)
+      const res = isLive ? await pauseProduct(product.id) : await publishProduct(product.id)
+      if (res.error) {
+        toast.error(res.error)
+        return
       }
-      setProducts(products.map((p) => (p.id === id ? { ...p, is_active: !currentStatus } : p)))
-      toast.success(`Product ${!currentStatus ? 'activated on storefront' : 'paused from public view'}`)
+
+      toast.success(`Product ${isLive ? 'paused from public view' : 'published live to store'}`)
       setActiveMenuId(null)
+      fetchVendorProducts()
     } catch {
-      toast.error('Could not update product status')
+      toast.error('Could not change product visibility')
     }
   }
 
-  const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to archive / remove this product?')) return
+  const handleDuplicate = async (product) => {
+    toast.loading(`Cloning "${product.name}" as new draft...`, { id: 'dup' })
     try {
-      if (supabase && !import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
-        await supabase.from('products').delete().eq('id', id)
+      const res = await duplicateProduct(product.id)
+      toast.dismiss('dup')
+      if (res.error) {
+        toast.error(res.error)
+      } else {
+        toast.success(`Created duplicate draft for "${product.name}"!`)
+        fetchVendorProducts()
       }
-      setProducts(products.filter((p) => p.id !== id))
-      toast.success('Product archived successfully')
+    } catch (err) {
+      toast.dismiss('dup')
+      toast.error(err.message || 'Duplication failed')
+    } finally {
       setActiveMenuId(null)
-    } catch {
-      toast.error('Deletion failed')
     }
   }
 
-  const handleImportSample = () => {
-    toast('Bulk CSV catalog import is available for verified sellers', { icon: '📦' })
+  const handleArchive = async (product) => {
+    const isArchived = product.status === 'archived'
+    try {
+      const res = isArchived ? await restoreProduct(product.id) : await archiveProduct(product.id)
+      if (res.error) {
+        toast.error(res.error)
+        return
+      }
+
+      toast.success(`Product ${isArchived ? 'restored to drafts' : 'moved to archive'}`)
+      setActiveMenuId(null)
+      fetchVendorProducts()
+    } catch {
+      toast.error('Failed to update archive status')
+    }
   }
 
-  // Count tab badges
+  const handleDelete = async (product) => {
+    if (!confirm(`Are you sure you want to remove "${product.name}"? If it has prior order history, it will be safely archived instead of erased.`)) {
+      return
+    }
+
+    try {
+      const res = await deleteProduct(product.id)
+      if (res.error) {
+        toast.error(res.error)
+      } else {
+        toast.success('Product removed from active catalog')
+        fetchVendorProducts()
+      }
+    } catch (err) {
+      toast.error(err.message || 'Deletion failed')
+    } finally {
+      setActiveMenuId(null)
+    }
+  }
+
+  // ── Tab Counts Computation ────────────────────────────────────────────────
   const counts = {
     All: products.length,
-    Active: products.filter((p) => p.is_active !== false && (p.stock === undefined || p.stock > 0)).length,
-    'Out of Stock': products.filter((p) => p.stock !== undefined && p.stock <= 0).length,
-    Draft: products.filter((p) => p.is_active === false).length,
+    Active: products.filter(p => (p.status === 'active' || (p.is_active && !p.status)) && (p.stock_quantity ?? p.stock ?? 1) > 0).length,
+    Draft: products.filter(p => p.status === 'draft' || (!p.is_active && !p.status)).length,
+    Paused: products.filter(p => p.status === 'paused').length,
+    'Out of Stock': products.filter(p => (p.stock_quantity ?? p.stock ?? 0) <= 0 && p.inventory_mode === 'ready_stock').length,
+    'Pending Review': products.filter(p => p.status === 'pending_review').length,
+    Rejected: products.filter(p => p.status === 'rejected').length,
   }
 
   const tabs = [
     { label: 'All', value: 'All', count: counts.All },
     { label: 'Active', value: 'Active', count: counts.Active },
-    { label: 'Out of Stock', value: 'Out of Stock', count: counts['Out of Stock'] },
     { label: 'Draft', value: 'Draft', count: counts.Draft },
+    { label: 'Paused', value: 'Paused', count: counts.Paused },
+    { label: 'Out of Stock', value: 'Out of Stock', count: counts['Out of Stock'] },
+    { label: 'Pending Review', value: 'Pending Review', count: counts['Pending Review'] },
+    { label: 'Rejected', value: 'Rejected', count: counts.Rejected },
   ]
 
-  // Filtered List
+  // ── Filtered Products ─────────────────────────────────────────────────────
   const filtered = products.filter((p) => {
-    const isOut = p.stock !== undefined && p.stock <= 0
-    const isDraft = p.is_active === false
+    const isOut = (p.stock_quantity ?? p.stock ?? 0) <= 0 && p.inventory_mode === 'ready_stock'
+    const status = p.status || (p.is_active ? 'active' : 'draft')
 
-    if (activeTab === 'Active' && (isDraft || isOut)) return false
+    if (activeTab === 'Active' && (status !== 'active' || isOut)) return false
+    if (activeTab === 'Draft' && status !== 'draft') return false
+    if (activeTab === 'Paused' && status !== 'paused') return false
     if (activeTab === 'Out of Stock' && !isOut) return false
-    if (activeTab === 'Draft' && !isDraft) return false
+    if (activeTab === 'Pending Review' && status !== 'pending_review') return false
+    if (activeTab === 'Rejected' && status !== 'rejected') return false
 
     if (selectedCategory !== 'All' && p.category !== selectedCategory) return false
 
@@ -132,7 +193,11 @@ export default function VendorProducts() {
       const q = searchQuery.toLowerCase().trim()
       const name = (p.name || '').toLowerCase()
       const desc = (p.description || '').toLowerCase()
-      if (!name.includes(q) && !desc.includes(q)) return false
+      const brand = (p.brand || '').toLowerCase()
+      const sku = (p.sku || '').toLowerCase()
+      if (!name.includes(q) && !desc.includes(q) && !brand.includes(q) && !sku.includes(q)) {
+        return false
+      }
     }
 
     return true
@@ -148,18 +213,18 @@ export default function VendorProducts() {
             Products
           </h1>
           <p className="text-xs sm:text-sm text-[#6B7A70] mt-0.5">
-            Manage your product listings and stock.
+            Manage your artisanal catalog, inventory modes, and pricing.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={handleImportSample}
+            onClick={() => setIsImportModalOpen(true)}
             className="py-2.5 px-4 rounded-xl border border-[#E2DCCB] bg-[#FAF8F2] hover:bg-[#E8E0CC]/50 text-[#1F2A24] text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
           >
             <Upload size={14} className="text-[#6B8F71]" />
-            <span>Import</span>
+            <span>Import CSV</span>
           </button>
 
           <Link
@@ -172,8 +237,8 @@ export default function VendorProducts() {
         </div>
       </div>
 
-      {/* ── Tabs with Counts ── */}
-      <div className="flex border-b border-[#E2DCCB] gap-2 overflow-x-auto">
+      {/* ── 7 Status Tabs with Real Counts ── */}
+      <div className="flex border-b border-[#E2DCCB] gap-2 overflow-x-auto pb-px">
         {tabs.map((tab) => (
           <button
             key={tab.value}
@@ -203,7 +268,7 @@ export default function VendorProducts() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search products by title, keywords..."
+            placeholder="Search products by title, SKU, brand..."
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#FAF8F2] border border-[#E2DCCB] text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
           />
         </div>
@@ -240,11 +305,11 @@ export default function VendorProducts() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Package}
-          title={products.length === 0 ? 'Add your first product' : 'No products found'}
+          title={products.length === 0 ? 'Add your first product' : `No ${activeTab.toLowerCase()} products`}
           description={
             products.length === 0
-              ? 'Your product catalog is currently empty. List your first product with images, pricing, and inventory to start selling.'
-              : 'Try clearing search or status filters to view all products in your store catalog.'
+              ? 'Your store catalog is currently empty. List your first product or import a CSV catalog to start selling.'
+              : `No items matched the "${activeTab}" filter. Try selecting another tab or clearing search.`
           }
           actionLabel="+ Add Product"
           actionLink={ROUTES.VENDOR_ADD_PRODUCT}
@@ -252,21 +317,19 @@ export default function VendorProducts() {
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
           {filtered.map((product) => {
-            const rawImg = Array.isArray(product.images) && product.images.length > 0
-              ? product.images[0]
-              : product.image_url
+            // Pick primary image or first image
+            const primaryImg = product.product_images?.find(img => img.is_primary)?.public_url
+              || product.product_images?.[0]?.public_url
+              || (Array.isArray(product.images) && product.images[0])
+              || product.image_url
 
-            const isOutOfStock = product.stock !== undefined && product.stock <= 0
-            const isLowStock = product.stock !== undefined && product.stock > 0 && product.stock <= (product.low_stock_threshold || 5)
-            const isMadeToOrder = product.inventory_mode === 'made_to_order' || product.is_made_to_order
+            const stockQty = product.stock_quantity ?? product.stock ?? 0
+            const isOutOfStock = stockQty <= 0 && product.inventory_mode === 'ready_stock'
+            const isLowStock = stockQty > 0 && stockQty <= (product.low_stock_threshold || 5) && product.inventory_mode === 'ready_stock'
+            const isMadeToOrder = product.inventory_mode === 'made_to_order'
+            const isLimitedCapacity = product.inventory_mode === 'limited_capacity'
 
-            const stockStatus = isOutOfStock
-              ? 'out-of-stock'
-              : isLowStock
-              ? 'low-stock'
-              : isMadeToOrder
-              ? 'made-to-order'
-              : 'in-stock'
+            const status = product.status || (product.is_active ? 'active' : 'draft')
 
             const isMenuOpen = activeMenuId === product.id
 
@@ -276,11 +339,11 @@ export default function VendorProducts() {
                 className="group relative bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl overflow-hidden shadow-soft hover:shadow-lift transition-all flex flex-col justify-between"
               >
                 <div>
-                  {/* Top Image with Stock Pill & 3-Dot Menu */}
+                  {/* Top Image with Status Badge & 3-Dot Menu */}
                   <div className="relative aspect-square w-full bg-[#F4F1E8] overflow-hidden">
-                    {rawImg ? (
+                    {primaryImg ? (
                       <img
-                        src={rawImg}
+                        src={primaryImg}
                         alt={product.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
@@ -293,9 +356,38 @@ export default function VendorProducts() {
                       />
                     )}
 
-                    {/* Stock Pill Top-Left */}
-                    <div className="absolute top-2.5 left-2.5 z-10">
-                      <StatusBadge status={stockStatus} size="sm" />
+                    {/* Status Pill Top-Left */}
+                    <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1">
+                      {status === 'active' && !isOutOfStock && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#254336] text-white shadow-2xs">
+                          Live
+                        </span>
+                      )}
+                      {status === 'draft' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E8E0CC] text-[#254336] shadow-2xs">
+                          Draft
+                        </span>
+                      )}
+                      {status === 'paused' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F3D7A4] text-[#8C6D2B] shadow-2xs">
+                          Paused
+                        </span>
+                      )}
+                      {status === 'pending_review' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#D4E8F0] text-[#1D5E7A] shadow-2xs">
+                          Pending Review
+                        </span>
+                      )}
+                      {status === 'rejected' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FAD2CF] text-[#8C2B24] shadow-2xs">
+                          Rejected
+                        </span>
+                      )}
+                      {isOutOfStock && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FAF0E6] text-[#8C3D2B] shadow-2xs">
+                          Out of Stock
+                        </span>
+                      )}
                     </div>
 
                     {/* Three-Dot Menu Top-Right */}
@@ -314,7 +406,7 @@ export default function VendorProducts() {
 
                       {isMenuOpen && (
                         <div
-                          className="absolute right-0 mt-1 w-40 bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl shadow-lift p-1.5 z-30 animate-slide-up text-xs font-semibold"
+                          className="absolute right-0 mt-1 w-44 bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl shadow-lift p-1.5 z-30 animate-slide-up text-xs font-semibold"
                           onMouseLeave={() => setActiveMenuId(null)}
                         >
                           <Link
@@ -327,10 +419,19 @@ export default function VendorProducts() {
 
                           <button
                             type="button"
-                            onClick={() => handleToggleActive(product.id, product.is_active)}
-                            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[#1F2A24] hover:bg-[#E8E0CC]/50 cursor-pointer"
+                            onClick={() => handleDuplicate(product)}
+                            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[#1F2A24] hover:bg-[#E8E0CC]/50 cursor-pointer text-left"
                           >
-                            {product.is_active ? (
+                            <Copy size={13} className="text-[#254336]" />
+                            <span>Duplicate as Draft</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleActive(product)}
+                            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[#1F2A24] hover:bg-[#E8E0CC]/50 cursor-pointer text-left"
+                          >
+                            {status === 'active' ? (
                               <>
                                 <EyeOff size={13} className="text-[#D9A467]" />
                                 <span>Pause Product</span>
@@ -338,7 +439,25 @@ export default function VendorProducts() {
                             ) : (
                               <>
                                 <Eye size={13} className="text-[#254336]" />
-                                <span>Activate Product</span>
+                                <span>Publish Live</span>
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleArchive(product)}
+                            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[#1F2A24] hover:bg-[#E8E0CC]/50 cursor-pointer text-left"
+                          >
+                            {status === 'archived' ? (
+                              <>
+                                <RotateCcw size={13} className="text-[#254336]" />
+                                <span>Restore to Draft</span>
+                              </>
+                            ) : (
+                              <>
+                                <Archive size={13} className="text-[#6B7A70]" />
+                                <span>Archive</span>
                               </>
                             )}
                           </button>
@@ -346,11 +465,11 @@ export default function VendorProducts() {
                           <div className="border-t border-[#E2DCCB]/60 mt-1 pt-1">
                             <button
                               type="button"
-                              onClick={() => handleDelete(product.id)}
-                              className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[#C53030] hover:bg-[#F78B83]/15 cursor-pointer"
+                              onClick={() => handleDelete(product)}
+                              className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[#C53030] hover:bg-[#F78B83]/15 cursor-pointer text-left"
                             >
                               <Trash2 size={13} />
-                              <span>Archive / Delete</span>
+                              <span>Remove Product</span>
                             </button>
                           </div>
                         </div>
@@ -360,20 +479,47 @@ export default function VendorProducts() {
 
                   {/* Card Content */}
                   <div className="p-3.5 space-y-1">
-                    <p className="text-[10px] uppercase font-bold tracking-wider text-[#6B8F71] line-clamp-1">
-                      {product.category || 'General'}
-                    </p>
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] uppercase font-bold tracking-wider text-[#6B8F71] line-clamp-1">
+                        {product.category || 'Artisanal'}
+                      </p>
+                      {product.brand && (
+                        <span className="text-[10px] text-[#6B7A70] line-clamp-1">
+                          {product.brand}
+                        </span>
+                      )}
+                    </div>
 
                     <h3 className="font-serif font-bold text-sm text-[#1F2A24] line-clamp-2 leading-snug group-hover:text-[#254336] transition-colors">
                       {product.name}
                     </h3>
 
+                    {/* Rejection notice if present */}
+                    {status === 'rejected' && product.rejection_reason && (
+                      <p className="text-[10px] text-[#8C2B24] bg-[#FAD2CF]/50 p-1.5 rounded-lg flex items-center gap-1 font-medium">
+                        <AlertCircle size={11} className="shrink-0" />
+                        <span className="line-clamp-1">{product.rejection_reason}</span>
+                      </p>
+                    )}
+
                     <div className="pt-2 flex items-baseline justify-between">
-                      <span className="font-serif font-bold text-base text-[#254336]">
-                        {formatPrice(product.price)}
-                      </span>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="font-serif font-bold text-base text-[#254336]">
+                          {formatPrice(product.selling_price ?? product.price)}
+                        </span>
+                        {(product.mrp ?? product.original_price) > (product.selling_price ?? product.price) && (
+                          <span className="text-[11px] text-[#6B7A70] line-through">
+                            {formatPrice(product.mrp ?? product.original_price)}
+                          </span>
+                        )}
+                      </div>
+
                       <span className="text-[11px] text-[#6B7A70]">
-                        {isMadeToOrder ? 'Custom' : `${product.stock || 0} in stock`}
+                        {isMadeToOrder
+                          ? 'Custom'
+                          : isLimitedCapacity
+                          ? 'Capacity'
+                          : `${stockQty} in stock`}
                       </span>
                     </div>
                   </div>
@@ -394,6 +540,14 @@ export default function VendorProducts() {
           })}
         </div>
       )}
+
+      {/* Bulk CSV Import Modal */}
+      <BulkImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        vendorId={vendorData?.id}
+        onSuccess={fetchVendorProducts}
+      />
 
     </div>
   )

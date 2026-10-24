@@ -20,13 +20,17 @@ export default function ProductCard({ product, className = '' }) {
 
   const isFavorited = isInWishlist(product.id)
   const isCompared = isInCompare(product.id)
-  const isOutOfStock = product.stock !== undefined && product.stock <= 0
-  const isLowStock = product.stock !== undefined && product.stock > 0 && product.stock <= (product.low_stock_threshold || 5)
+  const stockQty = product.stock_quantity ?? product.stock ?? 0
+  const isOutOfStock = (product.stock_quantity !== undefined || product.stock !== undefined) && stockQty <= 0 && product.inventory_mode === 'ready_stock'
+  const isLowStock = stockQty > 0 && stockQty <= (product.low_stock_threshold || 5) && product.inventory_mode === 'ready_stock'
   const isMadeToOrder = product.inventory_mode === 'made_to_order' || product.is_made_to_order
 
-  const rawImage = Array.isArray(product.images) && product.images.length > 0
-    ? product.images[0]
-    : product.image_url
+  // Resolve primary image from product_images or fallback
+  const rawImage = product.product_images?.find(img => img.is_primary)?.public_url
+    || (Array.isArray(product.product_images) && product.product_images[0]?.public_url)
+    || (Array.isArray(product.images) && product.images[0])
+    || product.image_url
+    || product.primary_image_url
 
   const hasRealImage = Boolean(rawImage) && !imageError
 
@@ -171,11 +175,11 @@ export default function ProductCard({ product, className = '' }) {
         <div className="flex items-center justify-between pt-2 border-t border-[#E2DCCB]/60 mt-auto">
           <div className="flex flex-col leading-none">
             <span className="text-base sm:text-lg font-bold font-serif text-[#1F2A24] tabular-nums">
-              {formatPrice(product.price)}
+              {formatPrice(product.selling_price ?? product.price)}
             </span>
-            {product.original_price && product.original_price > product.price && (
+            {(product.mrp ?? product.original_price) > (product.selling_price ?? product.price) && (
               <span className="text-[11px] text-[#6B7A70] line-through mt-0.5 tabular-nums">
-                {formatPrice(product.original_price)}
+                {formatPrice(product.mrp ?? product.original_price)}
               </span>
             )}
           </div>

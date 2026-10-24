@@ -73,9 +73,10 @@ export default function ShopStorefront() {
         // Fetch vendor active products
         const { data: prodData } = await supabase
           .from('products')
-          .select('*, vendor:vendors(vendor_id, business_name, slug, city, is_verified)')
+          .select('*, vendor:vendors(vendor_id, business_name, slug, city, is_verified), product_images(public_url, is_primary, sort_order)')
           .eq('vendor_id', vendorData.id)
           .eq('is_active', true)
+          .is('deleted_at', null)
           .order('created_at', { ascending: false })
 
         setProducts(prodData || [])

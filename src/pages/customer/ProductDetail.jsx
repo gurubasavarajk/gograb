@@ -19,6 +19,7 @@ import {
 import ImagePlaceholder from '@/components/common/ImagePlaceholder'
 import { ProductDetailSkeleton } from '@/components/common/Skeleton'
 import ProductReviews from '@/components/reviews/ProductReviews'
+import { getProductDetails } from '@/api/productsApi'
 import toast from 'react-hot-toast'
 
 export default function ProductDetail() {
@@ -30,6 +31,7 @@ export default function ProductDetail() {
   const { addToCompare, isInCompare } = useCompare()
 
   const [product, setProduct] = useState(null)
+  const [selectedVariant, setSelectedVariant] = useState(null)
   const [loading, setLoading] = useState(true)
   const [selectedImage, setSelectedImage] = useState(0)
   const [quantity, setQuantity] = useState(1)
@@ -55,20 +57,13 @@ export default function ProductDetail() {
   const fetchProductDetails = async () => {
     setLoading(true)
     try {
-      if (!import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
-        setProduct(null)
-        setLoading(false)
-        return
-      }
-
-      const { data, error } = await supabase
-        .from('products')
-        .select('*, vendor:vendors(*)')
-        .eq('id', id)
-        .single()
+      const { product: data, error } = await getProductDetails(id)
 
       if (!error && data) {
         setProduct(data)
+        if (Array.isArray(data.product_variants) && data.product_variants.length > 0) {
+          setSelectedVariant(data.product_variants[0])
+        }
         fetchSimilarProducts(data)
       } else {
         setProduct(null)
@@ -210,17 +205,27 @@ export default function ProductDetail() {
     )
   }
 
-  const rawImages = Array.isArray(product.images) && product.images.length > 0
-    ? product.images
-    : product.image_url ? [product.image_url] : []
+  const rawImages = (Array.isArray(product.product_images) && product.product_images.length > 0)
+    ? product.product_images.map(img => img.public_url)
+    : (Array.isArray(product.images) && product.images.length > 0
+        ? product.images
+        : product.image_url ? [product.image_url] : [])
 
   const hasImages = rawImages.length > 0 && !imageError
   const activeImageUrl = hasImages ? rawImages[selectedImage] || rawImages[0] : null
 
+  const activePrice = selectedVariant?.selling_price != null ? selectedVariant.selling_price : (product.selling_price ?? product.price)
+  const activeMrp = selectedVariant?.mrp != null ? selectedVariant.mrp : (product.mrp ?? product.original_price)
+  const activeStock = selectedVariant?.stock_quantity != null ? selectedVariant.stock_quantity : (product.stock_quantity ?? product.stock ?? 0)
+  const isOutOfStock = activeStock <= 0 && product.inventory_mode === 'ready_stock'
+  const isMadeToOrder = product.inventory_mode === 'made_to_order' || product.is_made_to_order
+  const isLimitedCapacity = product.inventory_mode === 'limited_capacity'
+  const discountPercent = activeMrp && activeMrp > activePrice
+    ? Math.round(((activeMrp - activePrice) / activeMrp) * 100)
+    : 0
+
   const isFavorited = isInWishlist(product.id)
   const isCompared = isInCompare(product.id)
-  const isOutOfStock = product.stock !== undefined && product.stock <= 0
-  const isMadeToOrder = product.inventory_mode === 'made_to_order' || product.is_made_to_order
   const vendorSlug = product.vendor?.slug || product.vendor?.vendor_id || product.vendor?.id || 'shop'
   const vendorName = product.vendor?.business_name || product.vendor_name || 'Local Seller'
 
@@ -398,18 +403,47 @@ export default function ProductDetail() {
                 <p className="text-xs text-[#6B7A70] italic pt-1">Fresh from neighborhood artisan • Be the first to review</p>
               )}
 
-              {/* Price */}
-              <div className="pt-2 flex items-baseline gap-3">
+              {/* Price with Live Discount */}
+              <div className="pt-2 flex flex-wrap items-baseline gap-3">
                 <span className="font-serif text-3xl sm:text-4xl font-bold text-[#254336]">
-                  {formatPrice(product.price)}
+                  {formatPrice(activePrice)}
                 </span>
-                {product.original_price && product.original_price > product.price && (
+                {activeMrp && activeMrp > activePrice && (
                   <span className="text-sm sm:text-base text-[#6B7A70] line-through font-serif">
-                    {formatPrice(product.original_price)}
+                    {formatPrice(activeMrp)}
+                  </span>
+                )}
+                {discountPercent > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#EBF3ED] text-[#2E6F40] border border-[#BBD8C3] text-xs font-bold">
+                    {discountPercent}% OFF
                   </span>
                 )}
               </div>
             </div>
+
+            {/* Product Variants (if available) */}
+            {Array.isArray(product.product_variants) && product.product_variants.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-[#E2DCCB]">
+                <label className="text-xs font-bold text-[#1F2A24] block">Available Options & Sizes:</label>
+                <div className="flex flex-wrap gap-2">
+                  {product.product_variants.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => setSelectedVariant(v)}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
+                        selectedVariant?.id === v.id
+                          ? 'border-[#254336] bg-[#254336] text-white shadow-xs'
+                          : 'border-[#E2DCCB] bg-[#FAF8F2] text-[#1F2A24] hover:border-[#6B8F71]'
+                      }`}
+                    >
+                      <span>{v.name}</span>
+                      <span className="opacity-80 ml-1.5">• {formatPrice(v.selling_price || activePrice)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Short Description */}
             <div className="pt-2 border-t border-[#E2DCCB]">
@@ -418,7 +452,24 @@ export default function ProductDetail() {
               </p>
             </div>
 
-            {/* ── 3 Icon Info Rows Driven by Real Data ── */}
+            {/* Technical Specifications (if present) */}
+            {Array.isArray(product.product_attributes) && product.product_attributes.length > 0 && (
+              <div className="pt-3 border-t border-[#E2DCCB] space-y-2">
+                <h3 className="font-serif font-bold text-xs uppercase tracking-wider text-[#1F2A24]">
+                  Product Specifications
+                </h3>
+                <div className="divide-y divide-[#E2DCCB]/60 text-xs bg-[#FAF8F2] rounded-2xl border border-[#E2DCCB] overflow-hidden">
+                  {product.product_attributes.map((attr, idx) => (
+                    <div key={idx} className="flex px-3.5 py-2">
+                      <span className="w-1/3 text-[#6B7A70] font-semibold">{attr.key}</span>
+                      <span className="w-2/3 text-[#1F2A24] font-medium">{attr.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ── 4 Icon Info Rows Driven by Real Data ── */}
             <div className="space-y-3 pt-3 border-t border-[#E2DCCB]">
 
               {/* Row 1: Fulfilment type & preparation time */}
@@ -428,7 +479,7 @@ export default function ProductDetail() {
                 </div>
                 <div>
                   <p className="text-xs font-bold text-[#1F2A24]">
-                    {isMadeToOrder ? 'Made to Order' : 'Ready Stock in Store'}
+                    {isMadeToOrder ? 'Made to Order' : isLimitedCapacity ? 'Limited Capacity Production' : 'Ready Stock in Store'}
                   </p>
                   <p className="text-[11px] text-[#6B7A70]">
                     {product.prep_time || (isMadeToOrder ? 'Custom hand-crafted (2-3 days preparation)' : 'Dispatches within 24 hours')}
@@ -459,9 +510,26 @@ export default function ProductDetail() {
                 <div>
                   <p className="text-xs font-bold text-[#1F2A24]">In-Store Countertop Pickup</p>
                   <p className="text-[11px] text-[#6B7A70]">
-                    {product.offers_pickup || product.vendor?.offers_pickup
+                    {product.offers_pickup || product.pickup_available || product.vendor?.offers_pickup
                       ? 'Available same day! Pick up directly at merchant store counter.'
                       : 'Home delivery only for this product line.'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Row 4: Returns & Guarantee */}
+              <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#FAF8F2] border border-[#E2DCCB]">
+                <div className="w-10 h-10 rounded-xl bg-[#6B8F71]/15 text-[#254336] flex items-center justify-center shrink-0">
+                  <RotateCcw size={20} />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-[#1F2A24]">
+                    {product.is_returnable
+                      ? `${product.return_window_days || 7} Days Return Policy`
+                      : 'Artisan Direct Sale (Final Sale)'}
+                  </p>
+                  <p className="text-[11px] text-[#6B7A70]">
+                    {product.warranty_info || '100% Genuine product guaranteed by local Go Grab merchant.'}
                   </p>
                 </div>
               </div>
@@ -476,11 +544,11 @@ export default function ProductDetail() {
                   value={quantity}
                   onChange={setQuantity}
                   min={1}
-                  max={product.stock || 99}
+                  max={activeStock || 99}
                   disabled={isOutOfStock}
                 />
                 <span className="text-xs text-[#6B7A70]">
-                  {product.stock ? `${product.stock} available` : 'In stock'}
+                  {activeStock ? `${activeStock} available` : (isMadeToOrder ? 'Custom order' : 'In stock')}
                 </span>
               </div>
 
@@ -592,7 +660,7 @@ export default function ProductDetail() {
         <div>
           <span className="text-[10px] text-[#6B7A70] block leading-none">Price</span>
           <span className="font-serif text-xl font-bold text-[#254336]">
-            {formatPrice(product.price)}
+            {formatPrice(activePrice)}
           </span>
         </div>
 

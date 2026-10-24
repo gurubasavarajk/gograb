@@ -77,10 +77,93 @@ export const vendorLoginSchema = z.object({
 // ── Product Schema ──────────────────────────────────────────────────────────
 export const productSchema = z.object({
   name:        z.string().min(3, 'Product name is too short').max(150),
-  description: z.string().min(10, 'Description is too short').max(2000),
+  description: z.string().min(10, 'Description is too short').max(5000),
   price:       z.coerce.number().positive('Price must be positive').max(999999),
   stock:       z.coerce.number().int().min(0, 'Stock cannot be negative'),
   category:    z.string().min(1, 'Category is required'),
+})
+
+export const productVariantSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1, 'Variant name is required').max(100),
+  sku: z.string().max(50).optional().or(z.literal('')),
+  option_values: z.record(z.string(), z.string()).default({}),
+  mrp: z.coerce.number().positive('MRP must be positive').optional().nullable(),
+  selling_price: z.coerce.number().positive('Selling price must be positive'),
+  stock_quantity: z.coerce.number().int().min(0, 'Stock cannot be negative').default(0),
+  image_id: z.string().optional().nullable(),
+  is_active: z.boolean().default(true),
+})
+
+export const productAttributeSchema = z.object({
+  key: z.string().min(1, 'Attribute key is required').max(80),
+  value: z.string().min(1, 'Attribute value is required').max(300),
+  sort_order: z.number().int().default(0),
+})
+
+export const detailedProductSchema = z
+  .object({
+    id: z.string().optional(),
+    name: z.string().min(3, 'Product title must be between 3 and 150 characters').max(150, 'Product title must be between 3 and 150 characters'),
+    brand: z.string().max(100).optional().nullable().or(z.literal('')),
+    category: z.string().min(1, 'Marketplace category is required'),
+    category_id: z.string().uuid().optional().nullable(),
+    subcategory_id: z.string().uuid().optional().nullable(),
+    short_description: z.string().max(300, 'Short description cannot exceed 300 characters').optional().nullable().or(z.literal('')),
+    description: z.string().max(5000, 'Description cannot exceed 5000 characters').optional().nullable().or(z.literal('')),
+    sku: z.string().max(50).optional().nullable().or(z.literal('')),
+    selling_price: z.coerce.number().positive('Selling price must be greater than ₹0').max(999999),
+    mrp: z.coerce.number().positive('MRP must be greater than ₹0').max(999999).optional().nullable(),
+    gst_percent: z.coerce.number().min(0).max(40).default(0),
+    hsn_code: z.string().max(20).optional().nullable().or(z.literal('')),
+    unit: z.string().default('piece'),
+    pack_size: z.string().max(50).optional().nullable().or(z.literal('')),
+    tags: z.array(z.string().max(30)).max(20, 'Maximum 20 tags allowed').default([]),
+    status: z.enum(['draft', 'pending_review', 'active', 'paused', 'rejected', 'archived']).default('draft'),
+    inventory_mode: z.enum(['ready_stock', 'limited_capacity', 'made_to_order']).default('ready_stock'),
+    stock_quantity: z.coerce.number().int().min(0, 'Stock cannot be negative').default(0),
+    low_stock_threshold: z.coerce.number().int().min(1).default(5),
+    capacity_per_period: z.coerce.number().int().positive().optional().nullable(),
+    capacity_period: z.string().optional().or(z.literal('')),
+    preparation_days: z.coerce.number().int().min(0).default(1),
+    min_order_qty: z.coerce.number().int().min(1).default(1),
+    max_order_qty: z.coerce.number().int().min(1).default(50),
+    weight_grams: z.coerce.number().min(0).optional().nullable(),
+    length_cm: z.coerce.number().min(0).optional().nullable(),
+    width_cm: z.coerce.number().min(0).optional().nullable(),
+    height_cm: z.coerce.number().min(0).optional().nullable(),
+    is_returnable: z.boolean().default(false),
+    return_window_days: z.coerce.number().int().min(0).default(7),
+    warranty_info: z.string().max(300).optional().nullable().or(z.literal('')),
+    cod_available: z.boolean().default(true),
+    delivery_available: z.boolean().default(true),
+    pickup_available: z.boolean().default(true),
+    shipping_fee_type: z.enum(['free', 'flat', 'calculated']).default('free'),
+    flat_shipping_fee: z.coerce.number().min(0).default(0),
+    variants: z.array(productVariantSchema).default([]),
+    attributes: z.array(productAttributeSchema).default([]),
+    images: z.array(z.any()).max(8, 'Maximum 8 images allowed per product').default([]),
+  })
+  .refine((data) => !data.mrp || data.mrp >= data.selling_price, {
+    message: 'Original MRP must be greater than or equal to selling price',
+    path: ['mrp'],
+  })
+  .refine((data) => data.inventory_mode !== 'ready_stock' || data.stock_quantity >= 0, {
+    message: 'Stock quantity cannot be negative for ready stock items',
+    path: ['stock_quantity'],
+  })
+
+export const csvProductRowSchema = z.object({
+  name: z.string().min(3, 'Title must be at least 3 characters').max(150),
+  category: z.string().min(1, 'Category is required'),
+  selling_price: z.coerce.number().positive('Selling price must be positive'),
+  mrp: z.coerce.number().positive('MRP must be positive').optional().nullable(),
+  stock_quantity: z.coerce.number().int().min(0, 'Stock cannot be negative').default(0),
+  inventory_mode: z.enum(['ready_stock', 'limited_capacity', 'made_to_order']).default('ready_stock'),
+  sku: z.string().optional().or(z.literal('')),
+  brand: z.string().optional().or(z.literal('')),
+  description: z.string().max(5000).optional().or(z.literal('')),
+  image_url: z.string().url('Invalid image URL').optional().or(z.literal('')),
 })
 
 // ── Image Upload Schema ─────────────────────────────────────────────────────

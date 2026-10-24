@@ -14,6 +14,7 @@ import ImagePlaceholder from '@/components/common/ImagePlaceholder'
 import { Skeleton } from '@/components/common/Skeleton'
 import { StatusBadge, StatCard, Button, SearchBar } from '@/components/ui'
 import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
+import { adjustStock } from '@/api/productsApi'
 
 export default function VendorInventory() {
   const { user } = useAuth()
@@ -58,20 +59,36 @@ export default function VendorInventory() {
           .from('products')
           .select('*')
           .eq('vendor_id', vData.id)
+          .is('deleted_at', null)
           .order('name', { ascending: true })
 
         setProducts(pData || [])
 
-        // Fetch inventory logs if table exists
+        // Fetch inventory logs and stock movements
         try {
           const { data: logData } = await supabase
-            .from('inventory_logs')
+            .from('stock_movements')
             .select('*, product:products(name)')
             .eq('vendor_id', vData.id)
             .order('created_at', { ascending: false })
             .limit(50)
 
-          setInventoryLogs(logData || [])
+          if (logData && logData.length > 0) {
+            setInventoryLogs(logData.map(l => ({
+              ...l,
+              change_amount: l.change_qty,
+              new_stock: l.qty_after,
+            })))
+          } else {
+            // fallback to legacy inventory_logs if any
+            const { data: legacyData } = await supabase
+              .from('inventory_logs')
+              .select('*, product:products(name)')
+              .eq('vendor_id', vData.id)
+              .order('created_at', { ascending: false })
+              .limit(50)
+            setInventoryLogs(legacyData || [])
+          }
         } catch {
           setInventoryLogs([])
         }
@@ -93,32 +110,38 @@ export default function VendorInventory() {
   // Handle confirm adjust stock
   const handleConfirmAdjust = async () => {
     if (!adjustModalProduct) return
-    const newStock = Math.max(0, (adjustModalProduct.stock || 0) + adjustDelta)
+    if (adjustDelta === 0) {
+      toast.error('Adjustment amount cannot be zero')
+      return
+    }
+
+    const currentStock = adjustModalProduct.stock_quantity ?? adjustModalProduct.stock ?? 0
+    const newStock = Math.max(0, currentStock + adjustDelta)
     setIsSubmitting(true)
 
     try {
-      const { error } = await supabase
-        .from('products')
-        .update({ stock: newStock })
-        .eq('id', adjustModalProduct.id)
+      const reasonMap = {
+        manual_audit: 'correction',
+        restock: 'restock',
+        damaged: 'damaged',
+        shop_sale: 'shop_sale',
+        return: 'return',
+      }
+      const backendReason = reasonMap[adjustReason] || 'correction'
 
-      if (!error) {
-        // Insert log record if table is present
-        try {
-          await supabase.from('inventory_logs').insert({
-            product_id: adjustModalProduct.id,
-            change_amount: adjustDelta,
-            previous_stock: adjustModalProduct.stock,
-            new_stock: newStock,
-            reason: adjustReason,
-          })
-        } catch {
-          // ignore log insert errors
-        }
+      const res = await adjustStock({
+        productId: adjustModalProduct.id,
+        changeQty: adjustDelta,
+        reason: backendReason,
+        note: `Manual inventory adjustment (${adjustReason})`,
+      })
 
+      if (res.error) {
+        toast.error(res.error)
+      } else {
         // Update local state
         setProducts((prev) =>
-          prev.map((p) => (p.id === adjustModalProduct.id ? { ...p, stock: newStock } : p))
+          prev.map((p) => (p.id === adjustModalProduct.id ? { ...p, stock: newStock, stock_quantity: newStock } : p))
         )
 
         // Prepend local log
@@ -128,9 +151,8 @@ export default function VendorInventory() {
             product_id: adjustModalProduct.id,
             product: { name: adjustModalProduct.name },
             change_amount: adjustDelta,
-            previous_stock: adjustModalProduct.stock,
             new_stock: newStock,
-            reason: adjustReason,
+            reason: backendReason,
             created_at: new Date().toISOString(),
           },
           ...prev,
@@ -138,8 +160,6 @@ export default function VendorInventory() {
 
         toast.success(`Stock for "${adjustModalProduct.name}" set to ${newStock} units`)
         setAdjustModalProduct(null)
-      } else {
-        toast.error('Could not save stock adjustments')
       }
     } catch {
       toast.error('Adjustment failed')
