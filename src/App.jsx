@@ -9,6 +9,7 @@ import { ProtectedRoute, GuestRoute } from '@/components/auth/ProtectedRoute'
 import { ROUTES } from '@/constants/routes'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
+import MobileTabBar from '@/components/layout/MobileTabBar'
 import SplashScreen from '@/components/common/SplashScreen'
 
 // ── Lazy-loaded pages ──────────────────────────────────────────
@@ -76,8 +77,9 @@ function PublicLayout({ children }) {
         Skip to main content
       </a>
       <Navbar />
-      <main id="main-content">{children}</main>
+      <main id="main-content" className="pb-16 md:pb-0">{children}</main>
       <Footer />
+      <MobileTabBar />
     </>
   )
 }

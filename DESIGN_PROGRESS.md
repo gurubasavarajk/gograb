@@ -56,25 +56,25 @@
 
 ---
 
-## Phase 3: Customer Shell, Home, Product Listing, Details & Directory
-- [ ] Customer Shell (Sticky cream header with logo + "Local. Together.", nav, pill search, cart badge; botanical footer; mobile bottom tab bar)
-- [ ] Customer Home (`/customer`):
-  - [ ] Large rounded Hero card with soft green-cream gradient, botanical art, Playfair headline
-  - [ ] 4 Feature strips with round sage icon chips
-  - [ ] "Shop by Category" row of 6 large rounded cards + "View All"
-  - [ ] Clean empty states for Popular, New, Recommended, Nearby
-- [ ] Product Listing (`/products`, `/customer` catalog):
-  - [ ] Left filter sidebar (Category radio list, Price ranges, Fulfillment, Location, Verified seller toggle)
-  - [ ] Mobile filter bottom drawer
-  - [ ] Sort dropdown & product grid
-- [ ] Product Detail (`/products/:id`):
-  - [ ] Thumbnail strip + main image with zoom
-  - [ ] Seller chip with avatar and "Local Seller" tag
-  - [ ] Price, short description, 3 icon info rows (Fulfilment, Delivery radius, Pickup)
-  - [ ] Quantity stepper, primary "Add to Cart", heart button, "You may also like"
-  - [ ] Mobile sticky bottom bar
-- [ ] Local Sellers Directory & Shop Storefront (`/shops`, `/shop/:slug`):
-  - [ ] Shop banner, logo, verification, rating, WhatsApp/Call buttons, tabs
+## Phase 3: Customer Shell, Home, Product Listing, Details & Directory (COMPLETED)
+- [x] Customer Shell (Sticky cream header with logo + "Local. Together.", nav, pill search, cart badge; botanical footer; mobile bottom tab bar)
+- [x] Customer Home (`/customer`):
+  - [x] Large rounded Hero card with soft green-cream gradient, botanical art, Playfair headline
+  - [x] 4 Feature strips with round sage icon chips
+  - [x] "Shop by Category" row of 6 large rounded cards + "View All"
+  - [x] Clean empty states for Popular, New, Recommended, Nearby
+- [x] Product Listing (`/products`, `/customer` catalog):
+  - [x] Left filter sidebar (Category radio list, Price ranges, Fulfillment, Location, Verified seller toggle)
+  - [x] Mobile filter bottom drawer
+  - [x] Sort dropdown & product grid
+- [x] Product Detail (`/products/:id`):
+  - [x] Thumbnail strip + main image with zoom
+  - [x] Seller chip with avatar and "Local Seller" tag
+  - [x] Price, short description, 3 icon info rows (Fulfilment, Delivery radius, Pickup)
+  - [x] Quantity stepper, primary "Add to Cart", heart button, "You may also like"
+  - [x] Mobile sticky bottom bar
+- [x] Local Sellers Directory & Shop Storefront (`/shops`, `/shop/:slug`):
+  - [x] Shop banner, logo, verification, rating, WhatsApp/Call buttons, tabs
 
 ---
 

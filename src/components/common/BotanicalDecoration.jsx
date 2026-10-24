@@ -95,3 +95,5 @@ export function BotanicalCrest({ color = '#254336', className = '' }) {
     </div>
   )
 }
+
+export default BotanicalFlourish

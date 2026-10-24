@@ -1,44 +1,21 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import {
-  MapPin,
-  Phone,
-  MessageCircle,
-  Share2,
-  Navigation,
-  Clock,
-  CheckCircle2,
-  Heart,
-  Search,
-  Truck,
-  Store,
-  Star,
-  Award,
-  Calendar,
-  Send,
-  X,
-  Copy,
-  Check,
-  ExternalLink,
-  ChevronRight,
-  ShieldCheck,
-  Globe,
+  MapPin, Phone, MessageCircle, Share2, Navigation,
+  Clock, CheckCircle2, Heart, Search, Truck, Store,
+  Star, Award, Send, X, Copy, ExternalLink, ChevronRight,
+  ShieldCheck, ArrowRight, ShoppingBag
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import toast from 'react-hot-toast'
 import { supabase } from '@/lib/supabaseClient'
-import ProductCard from '@/components/common/ProductCard'
-import { Skeleton } from '@/components/common/Skeleton'
-
-function FacebookIcon({ className = 'w-5 h-5' }) {
-  return (
-    <svg className={className} fill="currentColor" viewBox="0 0 24 24">
-      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-    </svg>
-  )
-}
 import { ROUTES } from '@/constants/routes'
 import { useAuth } from '@/context/AuthContext'
+import ProductCard from '@/components/ui/ProductCard'
+import EmptyState from '@/components/ui/EmptyState'
+import { Skeleton } from '@/components/common/Skeleton'
+import RatingStars from '@/components/ui/RatingStars'
+import ProductReviews from '@/components/reviews/ProductReviews'
 
 export default function ShopStorefront() {
   const { slug } = useParams()
@@ -50,6 +27,7 @@ export default function ShopStorefront() {
   const [filteredProducts, setFilteredProducts] = useState([])
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
+  const [activeTab, setActiveTab] = useState('products') // 'products' | 'about' | 'reviews'
   const [isFollowing, setIsFollowing] = useState(false)
   const [followerCount, setFollowerCount] = useState(0)
 
@@ -74,14 +52,13 @@ export default function ShopStorefront() {
     setLoading(true)
     try {
       if (!supabase || !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
-        // Safe empty zero-row state when no live connection
         setVendor(null)
         setProducts([])
         setLoading(false)
         return
       }
 
-      // Query vendor by custom slug or fallback to vendor_id
+      // Query vendor by custom slug, vendor_id, or uuid id
       const { data: vendorData, error: vErr } = await supabase
         .from('vendors')
         .select('*')
@@ -93,10 +70,10 @@ export default function ShopStorefront() {
       } else {
         setVendor(vendorData)
 
-        // Fetch vendor products
+        // Fetch vendor active products
         const { data: prodData } = await supabase
           .from('products')
-          .select('*')
+          .select('*, vendor:vendors(vendor_id, business_name, slug, city, is_verified)')
           .eq('vendor_id', vendorData.id)
           .eq('is_active', true)
           .order('created_at', { ascending: false })
@@ -104,7 +81,7 @@ export default function ShopStorefront() {
         setProducts(prodData || [])
         setFilteredProducts(prodData || [])
 
-        // Fetch follow count
+        // Fetch real follower count
         const { count } = await supabase
           .from('shop_follows')
           .select('*', { count: 'exact', head: true })
@@ -124,8 +101,7 @@ export default function ShopStorefront() {
           setIsFollowing(!!followData)
         }
       }
-    } catch (err) {
-      console.error('Failed to load shop storefront:', err)
+    } catch {
       setVendor(null)
     } finally {
       setLoading(false)
@@ -147,7 +123,7 @@ export default function ShopStorefront() {
 
   async function handleToggleFollow() {
     if (!user) {
-      toast('Please sign in to follow this shop', { icon: '🔒' })
+      toast('Please sign in to follow this store', { icon: '🌿' })
       return
     }
     if (!vendor) return
@@ -170,17 +146,17 @@ export default function ShopStorefront() {
 
         setIsFollowing(true)
         setFollowerCount((prev) => prev + 1)
-        toast.success(`Following ${vendor.business_name}! You'll receive updates on new products.`)
+        toast.success(`Following ${vendor.business_name}! You'll receive updates on new arrivals.`)
       }
-    } catch (err) {
+    } catch {
       toast.error('Failed to update follow status')
     }
   }
 
   async function handleSendInquiry(e) {
     e.preventDefault()
-    if (!inquiryName.trim() || !inquiryPhone.trim() || !inquiryMessage.trim()) {
-      toast.error('Please fill in your name, phone number, and message.')
+    if (!inquiryName.trim() || !inquiryMessage.trim()) {
+      toast.error('Please enter your name and message.')
       return
     }
     setSendingInquiry(true)
@@ -190,39 +166,32 @@ export default function ShopStorefront() {
           vendor_id: vendor.id,
           customer_id: user?.id || null,
           customer_name: inquiryName.trim(),
-          customer_phone: inquiryPhone.trim(),
+          customer_phone: inquiryPhone.trim() || 'Not provided',
           message: inquiryMessage.trim(),
         })
       }
       toast.success('Inquiry sent! The shopkeeper will contact you shortly.')
       setShowInquiryModal(false)
       setInquiryMessage('')
-    } catch (err) {
+    } catch {
       toast.error('Failed to submit inquiry')
     } finally {
       setSendingInquiry(false)
     }
   }
 
-  function handleCopyLink() {
-    navigator.clipboard.writeText(shopUrl)
-    setCopiedLink(true)
-    toast.success('Shop link copied to clipboard!')
-    setTimeout(() => setCopiedLink(false), 2500)
-  }
-
   const categories = ['all', ...new Set(products.map((p) => p.category).filter(Boolean))]
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F5F6F2] py-8">
-        <div className="max-w-6xl mx-auto px-4">
-          <Skeleton className="h-64 w-full rounded-2xl mb-8" />
-          <div className="flex gap-6 items-center mb-8">
+      <div className="min-h-screen bg-[#F4F1E8] py-8">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-6">
+          <Skeleton className="h-64 w-full rounded-3xl" />
+          <div className="flex gap-6 items-center">
             <Skeleton className="h-24 w-24 rounded-full" />
             <div className="space-y-2 flex-1">
-              <Skeleton className="h-8 w-64" />
-              <Skeleton className="h-4 w-96" />
+              <Skeleton className="h-8 w-64 rounded-md" />
+              <Skeleton className="h-4 w-96 rounded-md" />
             </div>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -237,23 +206,23 @@ export default function ShopStorefront() {
 
   if (!vendor) {
     return (
-      <div className="min-h-screen bg-[#F5F6F2] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white border border-[#E2E5DF] rounded-3xl p-8 text-center shadow-sm">
-          <div className="w-16 h-16 bg-[#F5F6F2] text-[#254336] rounded-full flex items-center justify-center mx-auto mb-4">
+      <div className="min-h-screen bg-[#F4F1E8] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-8 text-center shadow-soft">
+          <div className="w-16 h-16 bg-[#E8E0CC]/50 text-[#254336] rounded-full flex items-center justify-center mx-auto mb-4 border border-[#E2DCCB]">
             <Store className="w-8 h-8" />
           </div>
-          <h2 className="text-2xl font-bold font-serif text-[#18241E] mb-2">Shop Storefront Not Found</h2>
-          <p className="text-[#5E6E65] text-sm mb-6">
-            The local shop you are looking for ({slug}) has not set up their public storefront yet or the link is incorrect.
+          <h2 className="text-2xl font-bold font-serif text-[#1F2A24] mb-2">Shop Not Found</h2>
+          <p className="text-xs text-[#6B7A70] mb-6">
+            The local shop you are looking for has not established their public storefront yet or the address is incorrect.
           </p>
           <div className="flex flex-col gap-3">
             <Link
               to={ROUTES.LOCAL_SHOPS}
-              className="btn-primary py-3 px-6 text-sm flex items-center justify-center gap-2"
+              className="py-3 px-6 rounded-xl bg-[#254336] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs"
             >
-              Browse Nearby Local Shops
+              Browse Local Stores Directory
             </Link>
-            <Link to={ROUTES.CUSTOMER_HOME} className="text-sm font-semibold text-[#254336] hover:underline">
+            <Link to={ROUTES.CUSTOMER_HOME} className="text-xs font-semibold text-[#254336] hover:underline">
               Back to Marketplace Home
             </Link>
           </div>
@@ -262,15 +231,18 @@ export default function ShopStorefront() {
     )
   }
 
-  const whatsappPrefill = encodeURIComponent(
-    `Hello ${vendor.business_name}! I found your store on GoGrab (${shopUrl}) and would like to inquire about your products.`
-  )
-  const whatsappUrl = `https://wa.me/${(vendor.contact_whatsapp || vendor.phone || '').replace(/[^0-9]/g, '')}?text=${whatsappPrefill}`
+  const cleanPhone = (vendor.contact_whatsapp || vendor.phone || '').replace(/[^0-9]/g, '')
+  const whatsappUrl = `https://wa.me/${cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone}?text=${encodeURIComponent(
+    `Hello ${vendor.business_name}! I found your store on Go Grab and have an inquiry: `
+  )}`
+
+  const hasRealRating = Boolean(vendor.rating && vendor.rating > 0)
 
   return (
-    <div className="min-h-screen bg-[#F5F6F2]">
-      {/* ── 1. Hero Banner ──────────────────────────────────────────────── */}
-      <div className="relative h-64 md:h-80 w-full bg-[#254336] overflow-hidden">
+    <div className="min-h-screen bg-[#F4F1E8] text-[#1F2A24] font-sans pb-16 selection:bg-[#6B8F71]/30">
+
+      {/* ── 1. Hero Storefront Banner ── */}
+      <div className="relative h-64 md:h-80 w-full bg-[#254336] overflow-hidden border-b border-[#E2DCCB]">
         {vendor.banner_url ? (
           <img
             src={vendor.banner_url}
@@ -278,20 +250,21 @@ export default function ShopStorefront() {
             className="w-full h-full object-cover"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-r from-[#1B3127] via-[#254336] to-[#3B6350] flex items-center justify-center text-white/20">
-            <Store className="w-32 h-32 opacity-20" />
+          <div className="w-full h-full bg-gradient-to-r from-[#1B3127] via-[#254336] to-[#3B6350] flex items-center justify-center text-white/15">
+            <Store className="w-32 h-32 opacity-25" />
           </div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
       </div>
 
-      {/* ── 2. Shop Header Info Card ────────────────────────────────────── */}
-      <div className="max-w-6xl mx-auto px-4 -mt-20 relative z-10 mb-8">
-        <div className="bg-white border border-[#E2E5DF] rounded-3xl p-6 md:p-8 shadow-sm">
+      {/* ── 2. Shop Header Info Card ── */}
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 -mt-20 relative z-10 mb-8">
+        <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 md:p-8 shadow-soft">
           <div className="flex flex-col md:flex-row gap-6 md:items-start justify-between">
-            {/* Left: Avatar & Info */}
+
+            {/* Left: Round Logo & Shop Info */}
             <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start text-center sm:text-left">
-              <div className="w-24 h-24 md:w-28 md:h-28 rounded-2xl border-4 border-white shadow-md bg-[#F5F6F2] overflow-hidden flex-shrink-0 flex items-center justify-center text-[#254336] text-3xl font-bold font-serif">
+              <div className="w-24 h-24 md:w-28 md:h-28 rounded-full border-4 border-[#FAF8F2] shadow-lift bg-[#E8E0CC]/50 overflow-hidden shrink-0 flex items-center justify-center text-[#254336] text-3xl font-bold font-serif">
                 {vendor.logo_url ? (
                   <img src={vendor.logo_url} alt={vendor.business_name} className="w-full h-full object-cover" />
                 ) : (
@@ -299,62 +272,68 @@ export default function ShopStorefront() {
                 )}
               </div>
 
-              <div>
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1.5">
-                  <h1 className="text-2xl md:text-3xl font-bold font-serif text-[#18241E]">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <h1 className="text-2xl md:text-3xl font-bold font-serif text-[#1F2A24]">
                     {vendor.business_name}
                   </h1>
                   {vendor.is_verified && (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#E8F5E9] text-[#254336] border border-[#C8E6C9]">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Verified Local Maker
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E8E0CC] text-[#254336] border border-[#D9CDB2]">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#254336]" /> Verified Local Merchant
                     </span>
                   )}
                 </div>
 
-                <p className="text-xs text-[#5E6E65] font-mono tracking-wider mb-2">
-                  ID: {vendor.vendor_id}
+                <p className="text-xs text-[#6B7A70] font-mono">
+                  Vendor ID: {vendor.vendor_id}
                 </p>
 
-                <p className="text-sm text-[#5E6E65] max-w-xl mb-3">
-                  {vendor.about || 'Specializing in authentic, handcrafted and regional creations straight from neighborhood artisans.'}
+                <p className="text-xs sm:text-sm text-[#1F2A24]/80 max-w-xl leading-relaxed">
+                  {vendor.about || vendor.shop_description || 'Authentic creations and products sourced and fulfilled directly by neighborhood enterprise.'}
                 </p>
 
-                {/* Tags & Location */}
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-[#5E6E65]">
-                  <span className="flex items-center gap-1 font-medium text-[#18241E]">
-                    <MapPin className="w-3.5 h-3.5 text-[#254336]" />
-                    {vendor.address ? `${vendor.address}, ${vendor.city || ''}` : 'Local Shop'}
+                {/* Location, Hours, Rating */}
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3.5 text-xs text-[#6B7A70] pt-1">
+                  <span className="flex items-center gap-1 font-medium text-[#1F2A24]">
+                    <MapPin className="w-3.5 h-3.5 text-[#6B8F71]" />
+                    {vendor.address ? `${vendor.address}, ${vendor.city || ''}` : vendor.city || 'Local Store'}
                   </span>
                   <span className="flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5 text-[#6B8F71]" />
-                    Open Today · 9:00 AM - 8:00 PM
+                    {vendor.operating_hours || 'Mon - Sat • 9:00 AM - 8:00 PM'}
                   </span>
-                  <span className="flex items-center gap-1 font-semibold text-[#E5A852]">
-                    <Star className="w-3.5 h-3.5 fill-current" />
-                    4.8 (98 reviews)
-                  </span>
+                  {hasRealRating ? (
+                    <span className="flex items-center gap-1 font-bold text-[#D9A467]">
+                      <Star className="w-3.5 h-3.5 fill-[#D9A467]" />
+                      {Number(vendor.rating).toFixed(1)} ({vendor.review_count || 0})
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#6B7A70] italic">Neighborhood Merchant</span>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Right: Action Buttons */}
+            {/* Right: Follow, Share, WhatsApp Buttons */}
             <div className="flex flex-wrap sm:flex-nowrap gap-2.5 justify-center">
               <button
+                type="button"
                 onClick={handleToggleFollow}
-                className={`btn py-2.5 px-5 text-sm rounded-full transition-all flex items-center gap-2 ${
+                className={`py-2.5 px-5 text-xs font-bold rounded-full transition-all flex items-center gap-2 cursor-pointer ${
                   isFollowing
-                    ? 'bg-[#E8ECE7] text-[#254336] border border-[#CBD8CD]'
-                    : 'bg-[#254336] text-white hover:bg-[#1B3127]'
+                    ? 'bg-[#E8E0CC] text-[#254336] border border-[#D9CDB2]'
+                    : 'bg-[#254336] text-white hover:bg-[#1D362B] shadow-xs'
                 }`}
               >
                 <Heart className={`w-4 h-4 ${isFollowing ? 'fill-current text-[#254336]' : ''}`} />
-                {isFollowing ? 'Following' : 'Follow Shop'}
-                <span className="text-xs opacity-75">({followerCount})</span>
+                <span>{isFollowing ? 'Following' : 'Follow Shop'}</span>
+                <span className="opacity-75">({followerCount})</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => setShowShareModal(true)}
-                className="btn-secondary py-2.5 px-4 text-sm rounded-full flex items-center gap-1.5 hover:bg-[#F5F6F2]"
+                className="py-2.5 px-4 text-xs font-bold rounded-full border border-[#E2DCCB] bg-white text-[#1F2A24] hover:bg-[#E8E0CC]/50 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
                 title="Share Storefront"
               >
                 <Share2 className="w-4 h-4 text-[#254336]" />
@@ -362,8 +341,9 @@ export default function ShopStorefront() {
               </button>
 
               <button
+                type="button"
                 onClick={() => setShowInquiryModal(true)}
-                className="btn-secondary py-2.5 px-4 text-sm rounded-full flex items-center gap-1.5 hover:bg-[#F5F6F2]"
+                className="py-2.5 px-4 text-xs font-bold rounded-full border border-[#E2DCCB] bg-white text-[#1F2A24] hover:bg-[#E8E0CC]/50 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
                 title="Send Inquiry"
               >
                 <Send className="w-4 h-4 text-[#254336]" />
@@ -372,24 +352,26 @@ export default function ShopStorefront() {
             </div>
           </div>
 
-          {/* Quick Communication & Delivery Badges Bar */}
-          <div className="mt-6 pt-6 border-t border-[#E2E5DF] flex flex-wrap gap-4 items-center justify-between text-xs">
+          {/* Contact Bar (WhatsApp, Call, Pickup) */}
+          <div className="mt-6 pt-5 border-t border-[#E2DCCB] flex flex-wrap gap-4 items-center justify-between text-xs">
             <div className="flex flex-wrap gap-2.5 items-center">
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E8F5E9] text-[#254336] font-semibold border border-[#C8E6C9] hover:bg-[#C8E6C9] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E8E0CC] text-[#254336] font-bold border border-[#D9CDB2] hover:bg-[#ded4bd] transition-colors"
               >
-                <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" /> Chat on WhatsApp
+                <MessageCircle className="w-3.5 h-3.5 text-[#254336]" />
+                <span>WhatsApp Seller</span>
               </a>
 
               {vendor.phone && (
                 <a
                   href={`tel:${vendor.phone}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-[#18241E] font-medium border border-[#E2E5DF] hover:bg-[#F5F6F2] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-[#1F2A24] font-medium border border-[#E2DCCB] hover:bg-[#FAF8F2] transition-colors"
                 >
-                  <Phone className="w-3.5 h-3.5 text-[#254336]" /> Call Store
+                  <Phone className="w-3.5 h-3.5 text-[#254336]" />
+                  <span>Call Store</span>
                 </a>
               )}
 
@@ -399,22 +381,23 @@ export default function ShopStorefront() {
                 )}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-[#18241E] font-medium border border-[#E2E5DF] hover:bg-[#F5F6F2] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-[#1F2A24] font-medium border border-[#E2DCCB] hover:bg-[#FAF8F2] transition-colors"
               >
-                <Navigation className="w-3.5 h-3.5 text-[#254336]" /> Get Directions
+                <Navigation className="w-3.5 h-3.5 text-[#254336]" />
+                <span>Get Directions</span>
               </a>
             </div>
 
-            <div className="flex flex-wrap gap-3 items-center text-[#5E6E65]">
+            <div className="flex flex-wrap gap-3 items-center text-[#6B7A70]">
               {vendor.offers_pickup && (
-                <span className="inline-flex items-center gap-1 text-[#254336] font-semibold bg-[#DDE5DE] px-3 py-1 rounded-full">
-                  <Store className="w-3.5 h-3.5" /> In-Store Pickup Available Today
+                <span className="inline-flex items-center gap-1 text-[#254336] font-bold bg-[#E8E0CC]/50 px-3 py-1 rounded-full border border-[#E2DCCB]">
+                  <Store className="w-3.5 h-3.5" /> In-Store Pickup Available
                 </span>
               )}
               {vendor.offers_delivery && (
                 <span className="inline-flex items-center gap-1">
                   <Truck className="w-3.5 h-3.5 text-[#6B8F71]" />
-                  Delivery within {vendor.delivery_radius_km || 10} km
+                  Home Delivery Available
                 </span>
               )}
             </div>
@@ -422,265 +405,254 @@ export default function ShopStorefront() {
         </div>
       </div>
 
-      {/* ── 3. Seller Scorecard ─────────────────────────────────────────── */}
-      <div className="max-w-6xl mx-auto px-4 mb-8">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-4 text-center">
-            <div className="flex items-center justify-center gap-1 text-[#E5A852] font-bold text-lg mb-0.5">
-              <Star className="w-4 h-4 fill-current" /> 4.8 / 5.0
-            </div>
-            <p className="text-xs text-[#5E6E65]">Seller Rating</p>
-          </div>
+      {/* ── 3. Storefront Tabs: Products, About, Reviews ── */}
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-6">
+        <div className="border-b border-[#E2DCCB] flex items-center gap-8 text-sm font-bold">
+          <button
+            type="button"
+            onClick={() => setActiveTab('products')}
+            className={`pb-3 transition-colors flex items-center gap-2 cursor-pointer ${
+              activeTab === 'products'
+                ? 'border-b-2 border-[#254336] text-[#254336]'
+                : 'text-[#6B7A70] hover:text-[#1F2A24]'
+            }`}
+          >
+            <span>Products</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-[#E8E0CC] text-[#254336]">
+              {products.length}
+            </span>
+          </button>
 
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-4 text-center">
-            <div className="text-[#254336] font-bold text-lg mb-0.5">99.2%</div>
-            <p className="text-xs text-[#5E6E65]">Fulfillment Rate</p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('about')}
+            className={`pb-3 transition-colors cursor-pointer ${
+              activeTab === 'about'
+                ? 'border-b-2 border-[#254336] text-[#254336]'
+                : 'text-[#6B7A70] hover:text-[#1F2A24]'
+            }`}
+          >
+            About The Maker
+          </button>
 
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-4 text-center">
-            <div className="text-[#254336] font-bold text-lg mb-0.5">&lt; 15 mins</div>
-            <p className="text-xs text-[#5E6E65]">Average Response</p>
-          </div>
-
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-4 text-center">
-            <div className="flex items-center justify-center gap-1 text-[#254336] font-bold text-lg mb-0.5">
-              <Award className="w-4 h-4" /> 2+ Years
-            </div>
-            <p className="text-xs text-[#5E6E65]">Serving the Community</p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('reviews')}
+            className={`pb-3 transition-colors flex items-center gap-2 cursor-pointer ${
+              activeTab === 'reviews'
+                ? 'border-b-2 border-[#254336] text-[#254336]'
+                : 'text-[#6B7A70] hover:text-[#1F2A24]'
+            }`}
+          >
+            <span>Customer Reviews</span>
+          </button>
         </div>
-      </div>
 
-      {/* ── 4. Product Catalog Section ───────────────────────────────────── */}
-      <div className="max-w-6xl mx-auto px-4 pb-16">
-        <div className="bg-white border border-[#E2E5DF] rounded-3xl p-6 md:p-8 shadow-sm">
-          {/* Section Title & Search */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-            <div>
-              <h2 className="text-2xl font-bold font-serif text-[#18241E]">
-                Shop Catalog ({filteredProducts.length})
-              </h2>
-              <p className="text-xs text-[#5E6E65]">
-                Browse all products available directly from {vendor.business_name}
-              </p>
+        {/* Tab 1: Products */}
+        {activeTab === 'products' && (
+          <div className="space-y-6">
+            {/* Filter & Search Bar */}
+            <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+              <div className="relative w-full sm:max-w-xs">
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7A70]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search in this shop..."
+                  className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#FAF8F2] border border-[#E2DCCB] text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                />
+              </div>
+
+              {categories.length > 2 && (
+                <div className="flex gap-1.5 overflow-x-auto w-full sm:w-auto pb-1">
+                  {categories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold capitalize whitespace-nowrap transition-colors cursor-pointer ${
+                        selectedCategory === cat
+                          ? 'bg-[#254336] text-white'
+                          : 'bg-[#FAF8F2] border border-[#E2DCCB] text-[#1F2A24] hover:bg-[#E8E0CC]/50'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div className="relative w-full md:w-72">
-              <input
-                type="text"
-                placeholder="Search this shop..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#F5F6F2] border border-[#E2E5DF] rounded-full py-2 pl-9 pr-4 text-xs text-[#18241E] focus:outline-none focus:border-[#254336]"
+            {/* Product Grid */}
+            {filteredProducts.length === 0 ? (
+              <EmptyState
+                icon={ShoppingBag}
+                title="No products listed yet"
+                description={`${vendor.business_name} is currently updating their catalog. Check back soon for fresh creations.`}
+                actionLabel="Browse Other Local Stores"
+                actionLink={ROUTES.LOCAL_SHOPS}
               />
-              <Search className="w-4 h-4 text-[#5E6E65] absolute left-3 top-2.5" />
-            </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-6">
+                {filteredProducts.map((prod) => (
+                  <ProductCard key={prod.id} product={prod} />
+                ))}
+              </div>
+            )}
           </div>
+        )}
 
-          {/* Category Tabs */}
-          {categories.length > 2 && (
-            <div className="flex flex-wrap gap-2 mb-6 border-b border-[#E2E5DF] pb-4">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`text-xs px-4 py-1.5 rounded-full capitalize font-medium transition-all ${
-                    selectedCategory === cat
-                      ? 'bg-[#254336] text-white shadow-sm'
-                      : 'bg-[#F5F6F2] text-[#5E6E65] hover:text-[#18241E]'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Product Grid */}
-          {filteredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          ) : (
-            /* Clean Empty State */
-            <div className="text-center py-16 px-4">
-              <div className="w-16 h-16 bg-[#F5F6F2] text-[#5E6E65] rounded-full flex items-center justify-center mx-auto mb-4">
-                <Store className="w-8 h-8 opacity-40" />
-              </div>
-              <h3 className="text-xl font-bold font-serif text-[#18241E] mb-2">
-                This shop has not added products yet
-              </h3>
-              <p className="text-sm text-[#5E6E65] max-w-md mx-auto mb-6">
-                {vendor.business_name} is currently updating their online catalog. Check back soon or message the shopkeeper directly.
-              </p>
-              <div className="flex justify-center gap-3">
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-primary py-2.5 px-6 text-xs flex items-center gap-2"
-                >
-                  <MessageCircle className="w-4 h-4 text-[#25D366]" /> Chat on WhatsApp
-                </a>
-                <Link
-                  to={ROUTES.LOCAL_SHOPS}
-                  className="btn-secondary py-2.5 px-6 text-xs"
-                >
-                  Explore Other Shops
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── 5. Share Storefront Modal ────────────────────────────────────── */}
-      {showShareModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E2E5DF] rounded-3xl max-w-sm w-full p-6 relative shadow-xl">
-            <button
-              onClick={() => setShowShareModal(false)}
-              className="absolute top-4 right-4 text-[#5E6E65] hover:text-[#18241E]"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="text-lg font-bold font-serif text-[#18241E] mb-1">
-              Share {vendor.business_name}
+        {/* Tab 2: About */}
+        {activeTab === 'about' && (
+          <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 sm:p-8 space-y-6">
+            <h3 className="font-serif text-xl font-bold text-[#1F2A24]">
+              About {vendor.business_name}
             </h3>
-            <p className="text-xs text-[#5E6E65] mb-4">
-              Help local customers discover this neighborhood shop!
+            <p className="text-xs sm:text-sm text-[#1F2A24]/80 leading-relaxed whitespace-pre-line max-w-2xl">
+              {vendor.about || vendor.shop_description || 'This local store has registered on Go Grab to connect with neighborhood buyers and customers across India.'}
             </p>
 
-            {/* QR Code Standee Preview */}
-            <div className="bg-[#F5F6F2] p-4 rounded-2xl flex flex-col items-center justify-center mb-4">
-              <QRCodeSVG value={shopUrl} size={140} level="M" />
-              <p className="text-[10px] text-[#5E6E65] mt-2 font-mono">Scan to visit storefront</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[#E2DCCB]">
+              <div className="p-4 rounded-2xl bg-white border border-[#E2DCCB]">
+                <p className="text-[11px] font-bold text-[#6B7A70] uppercase tracking-wider">Store Location</p>
+                <p className="text-xs font-bold text-[#1F2A24] mt-1">{vendor.address || 'Address provided at order pickup'}</p>
+                <p className="text-xs text-[#6B7A70]">{vendor.city || ''} {vendor.state || ''} {vendor.pincode ? `• PIN ${vendor.pincode}` : ''}</p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-[#E2DCCB]">
+                <p className="text-[11px] font-bold text-[#6B7A70] uppercase tracking-wider">Store Hours</p>
+                <p className="text-xs font-bold text-[#1F2A24] mt-1">{vendor.operating_hours || 'Mon - Sat • 9:00 AM - 8:00 PM'}</p>
+                <p className="text-xs text-[#6B7A70]">Standard local operating hours</p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-[#E2DCCB]">
+                <p className="text-[11px] font-bold text-[#6B7A70] uppercase tracking-wider">Verified Merchant</p>
+                <p className="text-xs font-bold text-[#1F2A24] mt-1">{vendor.owner_name || vendor.business_name}</p>
+                <p className="text-xs text-[#6B7A70]">Go Grab verified seller network</p>
+              </div>
             </div>
+          </div>
+        )}
 
-            {/* Share Buttons */}
-            <div className="grid grid-cols-3 gap-2 mb-4">
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(
-                  `Check out ${vendor.business_name} on GoGrab! ${shopUrl}`
-                )}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex flex-col items-center justify-center p-2.5 rounded-xl border border-[#E2E5DF] hover:bg-[#E8F5E9] text-xs font-medium text-[#18241E]"
-              >
-                <MessageCircle className="w-5 h-5 text-[#25D366] mb-1" />
-                WhatsApp
-              </a>
+        {/* Tab 3: Reviews */}
+        {activeTab === 'reviews' && (
+          <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 sm:p-8">
+            <ProductReviews vendorId={vendor.id} />
+          </div>
+        )}
+      </div>
 
-              <a
-                href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shopUrl)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex flex-col items-center justify-center p-2.5 rounded-xl border border-[#E2E5DF] hover:bg-[#EFF6FF] text-xs font-medium text-[#18241E]"
-              >
-                <FacebookIcon className="w-5 h-5 text-[#1877F2] mb-1" />
-                Facebook
-              </a>
-
+      {/* ── Share Modal ── */}
+      {showShareModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-sm bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 space-y-4 shadow-lift animate-slide-up">
+            <div className="flex items-center justify-between border-b border-[#E2DCCB] pb-3">
+              <h3 className="font-serif text-lg font-bold text-[#1F2A24]">
+                Share Storefront
+              </h3>
               <button
-                onClick={handleCopyLink}
-                className="flex flex-col items-center justify-center p-2.5 rounded-xl border border-[#E2E5DF] hover:bg-[#F5F6F2] text-xs font-medium text-[#18241E]"
+                type="button"
+                onClick={() => setShowShareModal(false)}
+                className="p-1 rounded-full text-[#6B7A70] hover:text-[#1F2A24]"
               >
-                {copiedLink ? <Check className="w-5 h-5 text-green-600 mb-1" /> : <Copy className="w-5 h-5 text-[#254336] mb-1" />}
-                {copiedLink ? 'Copied!' : 'Copy Link'}
+                <X size={18} />
               </button>
             </div>
 
-            {/* Link Copy Field */}
-            <div className="flex items-center gap-2 bg-[#F5F6F2] rounded-xl p-2 border border-[#E2E5DF]">
+            <p className="text-xs text-[#6B7A70]">Scan QR or copy link to share this neighborhood store:</p>
+
+            <div className="flex justify-center p-4 bg-white rounded-2xl border border-[#E2DCCB]">
+              <QRCodeSVG value={shopUrl} size={140} />
+            </div>
+
+            <div className="flex items-center gap-2 p-2 rounded-xl bg-white border border-[#E2DCCB]">
               <input
                 type="text"
                 readOnly
                 value={shopUrl}
-                className="bg-transparent text-xs text-[#5E6E65] flex-1 outline-none truncate"
+                className="w-full text-xs bg-transparent border-0 focus:outline-none text-[#1F2A24] truncate"
               />
               <button
-                onClick={handleCopyLink}
-                className="text-xs font-bold text-[#254336] hover:underline px-2"
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(shopUrl)
+                  setCopiedLink(true)
+                  setTimeout(() => setCopiedLink(false), 2000)
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#254336] text-white text-xs font-bold shrink-0 cursor-pointer"
               >
-                Copy
+                {copiedLink ? 'Copied!' : 'Copy'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── 6. In-App Inquiry Modal ─────────────────────────────────────── */}
+      {/* ── Inquiry Modal ── */}
       {showInquiryModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E2E5DF] rounded-3xl max-w-md w-full p-6 relative shadow-xl">
-            <button
-              onClick={() => setShowInquiryModal(false)}
-              className="absolute top-4 right-4 text-[#5E6E65] hover:text-[#18241E]"
-            >
-              <X className="w-5 h-5" />
-            </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 space-y-4 shadow-lift animate-slide-up">
+            <div className="flex items-center justify-between border-b border-[#E2DCCB] pb-3">
+              <h3 className="font-serif text-lg font-bold text-[#1F2A24]">
+                Inquire with {vendor.business_name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowInquiryModal(false)}
+                className="p-1 rounded-full text-[#6B7A70] hover:text-[#1F2A24]"
+              >
+                <X size={18} />
+              </button>
+            </div>
 
-            <h3 className="text-xl font-bold font-serif text-[#18241E] mb-1">
-              Send Message to {vendor.business_name}
-            </h3>
-            <p className="text-xs text-[#5E6E65] mb-4">
-              Have a question about custom orders, product availability, or bulk purchases? Ask the shopkeeper directly.
-            </p>
-
-            <form onSubmit={handleSendInquiry} className="space-y-3.5">
+            <form onSubmit={handleSendInquiry} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-[#18241E] mb-1">Your Full Name</label>
+                <label className="text-xs font-bold text-[#1F2A24] block mb-1">Your Name</label>
                 <input
                   type="text"
-                  required
-                  placeholder="e.g. Rahul Sharma"
                   value={inquiryName}
                   onChange={(e) => setInquiryName(e.target.value)}
-                  className="w-full bg-[#F5F6F2] border border-[#E2E5DF] rounded-xl px-3.5 py-2.5 text-xs text-[#18241E] outline-none focus:border-[#254336]"
+                  placeholder="e.g. Ramesh Patel"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#18241E] mb-1">Mobile / WhatsApp Number</label>
+                <label className="text-xs font-bold text-[#1F2A24] block mb-1">Phone / WhatsApp (Optional)</label>
                 <input
                   type="tel"
-                  required
-                  placeholder="e.g. 9876543210"
                   value={inquiryPhone}
                   onChange={(e) => setInquiryPhone(e.target.value)}
-                  className="w-full bg-[#F5F6F2] border border-[#E2E5DF] rounded-xl px-3.5 py-2.5 text-xs text-[#18241E] outline-none focus:border-[#254336]"
+                  placeholder="e.g. 9876543210"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#18241E] mb-1">Your Inquiry / Message</label>
+                <label className="text-xs font-bold text-[#1F2A24] block mb-1">Message</label>
                 <textarea
-                  required
-                  rows={4}
-                  placeholder="Ask about product dimensions, materials, custom designs, or same-day pickup..."
+                  rows={3}
                   value={inquiryMessage}
                   onChange={(e) => setInquiryMessage(e.target.value)}
-                  className="w-full bg-[#F5F6F2] border border-[#E2E5DF] rounded-xl p-3 text-xs text-[#18241E] outline-none focus:border-[#254336]"
+                  placeholder="Ask about bulk availability, custom requests, store timings, or directions..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="flex gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowInquiryModal(false)}
-                  className="btn-secondary py-2.5 px-4 text-xs"
+                  className="flex-1 py-2.5 rounded-xl border border-[#E2DCCB] text-xs font-bold text-[#6B7A70]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={sendingInquiry}
-                  className="btn-primary py-2.5 px-6 text-xs flex items-center gap-2"
+                  className="flex-1 py-2.5 rounded-xl bg-[#254336] text-white text-xs font-bold shadow-xs cursor-pointer"
                 >
-                  <Send className="w-3.5 h-3.5" />
                   {sendingInquiry ? 'Sending...' : 'Send Inquiry'}
                 </button>
               </div>
@@ -688,6 +660,7 @@ export default function ShopStorefront() {
           </div>
         </div>
       )}
+
     </div>
   )
 }
