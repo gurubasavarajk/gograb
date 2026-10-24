@@ -75,6 +75,16 @@ export default function CustomerSignup() {
         return
       }
 
+      if (data?.session && data?.user) {
+        try {
+          await supabase.rpc('register_user_profile', {
+            p_role: 'customer',
+            p_full_name: full_name.trim(),
+            p_phone: cleanPhone,
+          })
+        } catch {}
+      }
+
       setSuccess(true)
       toast.success('Verification link sent!')
     } catch (err) {

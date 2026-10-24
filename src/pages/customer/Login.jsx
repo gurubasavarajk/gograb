@@ -16,12 +16,14 @@ export default function CustomerLogin() {
   const location = useLocation()
   const from = location.state?.from?.pathname ?? ROUTES.CUSTOMER_HOME
   const [loading, setLoading] = useState(false)
+  const [wrongRole, setWrongRole] = useState(null)
 
   const {
     register,
     handleSubmit,
     formState: { errors },
     setError,
+    clearErrors,
   } = useForm({ resolver: zodResolver(customerLoginSchema) })
 
   const onInvalid = (formErrors) => {
@@ -34,6 +36,9 @@ export default function CustomerLogin() {
 
   const onSubmit = async ({ email: identifier, password }) => {
     setLoading(true)
+    setWrongRole(null)
+    clearErrors('root')
+
     try {
       const config = getSupabaseConfigStatus()
       if (!config.valid) {
@@ -85,7 +90,7 @@ export default function CustomerLogin() {
           })
         } else if (error.message.includes('Email not confirmed')) {
           setError('root', { message: 'Please verify your email address before logging in.' })
-        } else if (error.message.includes('Invalid login credentials')) {
+        } else if (error.message.includes('Invalid login credentials') || error.code === 'invalid_credentials') {
           if (isPhone) {
             setError('root', {
               message:
@@ -102,19 +107,25 @@ export default function CustomerLogin() {
         return
       }
 
-      // Verify this user is actually a customer
+      // Verify this user is actually a customer from database profile
       const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        setError('root', { message: 'Authentication failed. Please try again.' })
+        return
+      }
+
       const { data: profile } = await supabase
         .from('profiles')
-        .select('role')
+        .select('id, role, full_name')
         .eq('id', user.id)
         .maybeSingle()
 
-      const userRole = profile?.role || user?.user_metadata?.role
+      const userRole = profile?.role
 
       if (userRole && userRole !== 'customer') {
         await supabase.auth.signOut()
-        setError('root', { message: 'This account is a vendor account. Please sign in via Vendor Login.' })
+        setWrongRole('vendor')
+        setError('root', { message: 'This is a vendor account. Please use Vendor login.' })
         return
       }
 
@@ -222,9 +233,21 @@ export default function CustomerLogin() {
           </div>
 
           {errors.root && (
-            <div className="p-3 rounded-xl bg-[#F78B83]/15 border border-[#F78B83]/30 text-[#C53030] text-xs font-semibold flex items-center gap-2">
-              <AlertCircle size={16} className="shrink-0" />
-              <span>{errors.root.message}</span>
+            <div className="p-4 rounded-xl bg-[#F78B83]/15 border border-[#F78B83]/30 text-[#C53030] text-xs font-semibold space-y-2.5">
+              <div className="flex items-start gap-2">
+                <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                <span>{errors.root.message}</span>
+              </div>
+              {wrongRole === 'vendor' && (
+                <div className="pt-1">
+                  <Link
+                    to={ROUTES.VENDOR_LOGIN}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#254336] text-white text-xs font-bold hover:bg-[#1D362B] transition-colors shadow-xs"
+                  >
+                    Go to Vendor Login →
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 

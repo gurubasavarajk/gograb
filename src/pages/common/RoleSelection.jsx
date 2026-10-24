@@ -9,19 +9,20 @@ import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
 export default function RoleSelection() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { user, profile, loading } = useAuth()
+  const { user, profile, role, loading } = useAuth()
   const forceSelect = searchParams.get('select') === 'true'
 
   useEffect(() => {
     if (loading) return
 
     // 1. If returning authenticated user, automatically route to appropriate dashboard
-    if (user && profile) {
-      if (profile.role === 'vendor') {
+    if (user) {
+      const activeRole = role || profile?.role
+      if (activeRole === 'vendor') {
         navigate(ROUTES.VENDOR_DASHBOARD, { replace: true })
         return
       }
-      if (profile.role === 'customer') {
+      if (activeRole === 'customer') {
         navigate(ROUTES.CUSTOMER_HOME, { replace: true })
         return
       }

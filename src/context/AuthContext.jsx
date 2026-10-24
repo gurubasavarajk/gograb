@@ -8,12 +8,12 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  // Fetch profile including role
+  // Fetch profile including trusted role from public.profiles
   const fetchProfile = async (userId) => {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('*')
+        .select('id, role, full_name, email, phone')
         .eq('id', userId)
         .maybeSingle()
       if (error) {
@@ -45,6 +45,8 @@ export function AuthProvider({ children }) {
       if (session?.user) {
         const p = await fetchProfile(session.user.id)
         setProfile(p)
+      } else {
+        setProfile(null)
       }
       setLoading(false)
     })
@@ -72,7 +74,8 @@ export function AuthProvider({ children }) {
     setProfile(null)
   }
 
-  const currentRole = profile?.role ?? user?.user_metadata?.role ?? null
+  // Trusted database role strictly from profile record (never editable from client metadata)
+  const currentRole = profile?.role ?? null
 
   const value = {
     user,
@@ -86,7 +89,9 @@ export function AuthProvider({ children }) {
       if (user) {
         const p = await fetchProfile(user.id)
         setProfile(p)
+        return p
       }
+      return null
     },
   }
 

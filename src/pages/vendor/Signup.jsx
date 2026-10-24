@@ -52,11 +52,20 @@ export default function VendorSignup() {
         return
       }
 
+      const cleanPhone = phone ? phone.trim() : null
+
       const { data, error } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
         options: {
-          data: { full_name: owner_name.trim(), phone: phone.trim(), role: 'vendor' },
+          data: {
+            full_name: owner_name.trim(),
+            phone: cleanPhone,
+            role: 'vendor',
+            business_name: business_name.trim(),
+            address: address.trim(),
+            vendor_id: vendorId,
+          },
           emailRedirectTo: `${window.location.origin}/vendor/login`,
         },
       })
@@ -79,18 +88,28 @@ export default function VendorSignup() {
         return
       }
 
-      // Insert vendor record safely
-      if (data?.user) {
+      // If session is active immediately, ensure atomic profile & vendor linkage
+      if (data?.session && data?.user) {
         try {
-          await supabase.from('vendors').insert({
-            profile_id: data.user.id,
-            vendor_id: vendorId,
-            business_name,
-            owner_name,
-            address,
+          await supabase.rpc('register_user_profile', {
+            p_role: 'vendor',
+            p_full_name: owner_name.trim(),
+            p_phone: cleanPhone,
+            p_business_name: business_name.trim(),
+            p_address: address.trim(),
+            p_vendor_id: vendorId,
           })
-        } catch (vErr) {
-          console.warn('Vendor table sync notice:', vErr)
+        } catch {
+          // Fallback direct insert if RPC not yet deployed
+          try {
+            await supabase.from('vendors').insert({
+              profile_id: data.user.id,
+              vendor_id: vendorId,
+              business_name: business_name.trim(),
+              owner_name: owner_name.trim(),
+              address: address.trim(),
+            })
+          } catch {}
         }
       }
 

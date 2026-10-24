@@ -7,15 +7,15 @@ import { ROUTES } from '@/constants/routes'
  * Preserves the intended path so we can redirect back after login.
  */
 export function ProtectedRoute({ children, requiredRole }) {
-  const { user, profile, loading } = useAuth()
+  const { user, role, loading } = useAuth()
   const location = useLocation()
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F1E8]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-slate-400 text-sm">Loading…</p>
+          <div className="w-12 h-12 border-4 border-[#254336] border-t-transparent rounded-full animate-spin" />
+          <p className="text-[#6B7A70] text-sm font-medium">Verifying access…</p>
         </div>
       </div>
     )
@@ -29,8 +29,8 @@ export function ProtectedRoute({ children, requiredRole }) {
   }
 
   // Role check — prevents cross-role access with dedicated Access Denied screen
-  if (requiredRole && profile?.role !== requiredRole) {
-    return <Navigate to={ROUTES.ACCESS_DENIED} state={{ requiredRole, from: location }} replace />
+  if (requiredRole && role !== requiredRole) {
+    return <Navigate to={ROUTES.ACCESS_DENIED} state={{ requiredRole, userRole: role, from: location }} replace />
   }
 
   return children
@@ -40,21 +40,21 @@ export function ProtectedRoute({ children, requiredRole }) {
  * RoleGuard — renders children only if the user has the required role.
  * Falls back to a fallback element or null.
  */
-export function RoleGuard({ role, children, fallback = null }) {
-  const { profile } = useAuth()
-  return profile?.role === role ? children : fallback
+export function RoleGuard({ role: reqRole, children, fallback = null }) {
+  const { role } = useAuth()
+  return role === reqRole ? children : fallback
 }
 
 /**
  * GuestRoute — redirects already-authenticated users away from auth pages.
  */
 export function GuestRoute({ children }) {
-  const { user, profile, loading } = useAuth()
+  const { user, role, loading } = useAuth()
 
   if (loading) return null
 
-  if (user && profile) {
-    const dest = profile.role === 'vendor'
+  if (user && role) {
+    const dest = role === 'vendor'
       ? ROUTES.VENDOR_DASHBOARD
       : ROUTES.CUSTOMER_HOME
     return <Navigate to={dest} replace />
