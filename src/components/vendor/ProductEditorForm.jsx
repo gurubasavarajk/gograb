@@ -2,13 +2,15 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Save, Upload, Plus, Trash2, ArrowLeft, ArrowRight,
-  Star, Info, RefreshCw, X, Tag
+  Star, Info, RefreshCw, X, Tag, Sparkles
 } from 'lucide-react'
-import { FIXED_CATEGORIES } from '@/constants/categories'
+import { FIXED_CATEGORIES, FALLBACK_SUBCATEGORIES } from '@/constants/categories'
 import { ROUTES } from '@/constants/routes'
 import { useAuth } from '@/context/AuthContext'
+import { supabase } from '@/lib/supabaseClient'
 import { uploadProductImage } from '@/api/productsApi'
 import { detailedProductSchema } from '@/lib/validators'
+import { sanitizePlain } from '@/utils/sanitize'
 import toast from 'react-hot-toast'
 
 export default function ProductEditorForm({
@@ -18,13 +20,18 @@ export default function ProductEditorForm({
   isSubmitting = false,
 }) {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const fileInputRef = useRef(null)
+
+  const defaultCategory = FIXED_CATEGORIES[0]
+  const defaultSubcategory = FALLBACK_SUBCATEGORIES[defaultCategory]?.[0] || 'Bouquets'
 
   const [form, setForm] = useState({
     name: '',
     brand: '',
-    category: FIXED_CATEGORIES[0],
+    category: defaultCategory,
+    subcategory: defaultSubcategory,
+    category_id: null,
     subcategory_id: null,
     short_description: '',
     description: '',
@@ -71,15 +78,67 @@ export default function ProductEditorForm({
   const [isDirty, setIsDirty] = useState(false)
   const [hasRestoredDraft, setHasRestoredDraft] = useState(false)
 
+  // Dynamic category support with graceful code fallback
+  const [categoriesList, setCategoriesList] = useState([])
+  const [subcategoriesMap, setSubcategoriesMap] = useState({})
+  const [usingFallbackCategories, setUsingFallbackCategories] = useState(false)
+
   const DRAFT_STORAGE_KEY = `gograb_vendor_product_draft_${user?.id || 'default'}`
+
+  // ── Fetch Categories from Database or Fallback ────────────────────────────
+  useEffect(() => {
+    let isMounted = true
+    async function fetchDbCategories() {
+      try {
+        const { data, error } = await supabase
+          .from('categories')
+          .select('*')
+
+        if (error || !data || data.length === 0) {
+          if (isMounted) setUsingFallbackCategories(true)
+          return
+        }
+
+        const roots = data.filter(c => !c.parent_id)
+        if (roots.length === 0) {
+          if (isMounted) setUsingFallbackCategories(true)
+          return
+        }
+
+        const subMap = {}
+        data.forEach(c => {
+          if (c.parent_id) {
+            const parent = data.find(p => p.id === c.parent_id)
+            const parentName = parent ? parent.name : 'Other'
+            if (!subMap[parentName]) subMap[parentName] = []
+            subMap[parentName].push(c)
+          }
+        })
+
+        if (isMounted) {
+          setCategoriesList(roots)
+          setSubcategoriesMap(subMap)
+          setUsingFallbackCategories(false)
+        }
+      } catch {
+        if (isMounted) setUsingFallbackCategories(true)
+      }
+    }
+    fetchDbCategories()
+    return () => { isMounted = false }
+  }, [])
 
   // ── Populate Initial Data for Edit Mode ──────────────────────────────────
   useEffect(() => {
     if (initialData) {
+      const initCat = initialData.category || FIXED_CATEGORIES[0]
+      const initSub = initialData.subcategory || (FALLBACK_SUBCATEGORIES[initCat]?.[0] || 'Bouquets')
       setForm({
         name: initialData.name || '',
         brand: initialData.brand || '',
-        category: initialData.category || FIXED_CATEGORIES[0],
+        category: initCat,
+        subcategory: initSub,
+        category_id: initialData.category_id || null,
         subcategory_id: initialData.subcategory_id || null,
         short_description: initialData.short_description || '',
         description: initialData.description || '',
@@ -194,6 +253,85 @@ export default function ProductEditorForm({
     if (fieldErrors[field]) {
       setFieldErrors(prev => ({ ...prev, [field]: undefined }))
     }
+  }
+
+  // ── Category & Subcategory Handlers ──────────────────────────────────────
+  const categoryOptions = (!usingFallbackCategories && categoriesList.length > 0)
+    ? categoriesList.map(c => c.name)
+    : FIXED_CATEGORIES
+
+  const subcategoryOptions = (!usingFallbackCategories && categoriesList.length > 0)
+    ? (subcategoriesMap[form.category]?.map(s => s.name) || [])
+    : (FALLBACK_SUBCATEGORIES[form.category] || [])
+
+  const handleCategoryChange = (e) => {
+    const newCat = e.target.value
+    let newCatId = null
+    let newSubcat = ''
+    let newSubcatId = null
+
+    if (!usingFallbackCategories && categoriesList.length > 0) {
+      const matched = categoriesList.find(c => c.name === newCat)
+      newCatId = matched?.id || null
+      const subs = subcategoriesMap[newCat] || []
+      if (subs.length > 0) {
+        newSubcat = subs[0].name
+        newSubcatId = subs[0].id
+      }
+    } else {
+      const fallbackSubs = FALLBACK_SUBCATEGORIES[newCat] || []
+      newSubcat = fallbackSubs[0] || ''
+    }
+
+    setIsDirty(true)
+    setForm(prev => ({
+      ...prev,
+      category: newCat,
+      category_id: newCatId,
+      subcategory: newSubcat,
+      subcategory_id: newSubcatId,
+    }))
+    if (fieldErrors.category) {
+      setFieldErrors(prev => ({ ...prev, category: undefined }))
+    }
+    if (fieldErrors.subcategory) {
+      setFieldErrors(prev => ({ ...prev, subcategory: undefined }))
+    }
+  }
+
+  const handleSubcategoryChange = (e) => {
+    const newSub = e.target.value
+    let newSubId = null
+    if (!usingFallbackCategories && form.category && subcategoriesMap[form.category]) {
+      const matched = subcategoriesMap[form.category].find(s => s.name === newSub)
+      newSubId = matched?.id || null
+    }
+    setIsDirty(true)
+    setForm(prev => ({
+      ...prev,
+      subcategory: newSub,
+      subcategory_id: newSubId,
+    }))
+    if (fieldErrors.subcategory) {
+      setFieldErrors(prev => ({ ...prev, subcategory: undefined }))
+    }
+  }
+
+  const SPECIFICATION_SUGGESTIONS = [
+    { key: 'Material', defaultValue: '' },
+    { key: 'Colour', defaultValue: '' },
+    { key: 'Ingredients', defaultValue: '' },
+    { key: 'Shelf life', defaultValue: '' },
+    { key: 'Country of Origin', defaultValue: 'India' },
+    { key: 'Care instructions', defaultValue: '' },
+  ]
+
+  const handleAddSuggestedSpec = (key, defaultValue = '') => {
+    if (form.attributes.some(a => a.key.toLowerCase() === key.toLowerCase())) {
+      toast('Specification row already present below', { icon: 'ℹ️' })
+      return
+    }
+    updateField('attributes', [...form.attributes, { key, value: defaultValue }])
   }
 
   // ── Tag Handlers ──────────────────────────────────────────────────────────
@@ -341,8 +479,18 @@ export default function ProductEditorForm({
   const handleSubmitWithStatus = async (targetStatus) => {
     setFieldErrors({})
 
-    // Build payload for validation
-    const payload = {
+    // If publishing to active store, block if vendor profile is incomplete
+    if (targetStatus === 'active') {
+      const hasBusinessName = Boolean(profile?.business_name || user?.user_metadata?.business_name)
+      if (!hasBusinessName) {
+        toast.error('Please complete your vendor profile (business name and store details) before publishing products to the marketplace.')
+        navigate(ROUTES.VENDOR_ONBOARDING)
+        return
+      }
+    }
+
+    // Build raw payload
+    const rawPayload = {
       ...form,
       status: targetStatus,
       selling_price: Number(form.selling_price) || 0,
@@ -369,6 +517,30 @@ export default function ProductEditorForm({
       attributes: form.attributes.filter(a => a.key && a.value),
     }
 
+    // Sanitize text inputs (prevent HTML or unsafe script injection)
+    const payload = {
+      ...rawPayload,
+      name: sanitizePlain(rawPayload.name),
+      brand: sanitizePlain(rawPayload.brand),
+      category: sanitizePlain(rawPayload.category),
+      subcategory: sanitizePlain(rawPayload.subcategory),
+      short_description: sanitizePlain(rawPayload.short_description),
+      description: sanitizePlain(rawPayload.description),
+      sku: sanitizePlain(rawPayload.sku),
+      hsn_code: sanitizePlain(rawPayload.hsn_code),
+      warranty_info: sanitizePlain(rawPayload.warranty_info),
+      tags: (rawPayload.tags || []).map(t => sanitizePlain(t)),
+      attributes: (rawPayload.attributes || []).map(a => ({
+        key: sanitizePlain(a.key),
+        value: sanitizePlain(a.value),
+      })),
+      variants: (rawPayload.variants || []).map(v => ({
+        ...v,
+        name: sanitizePlain(v.name),
+        sku: v.sku ? sanitizePlain(v.sku) : '',
+      })),
+    }
+
     // Client-side validation using Zod
     const validation = detailedProductSchema.safeParse(payload)
     if (!validation.success) {
@@ -379,7 +551,19 @@ export default function ProductEditorForm({
       return
     }
 
-    // If publishing to active, check image prerequisite
+    if (!payload.description || payload.description.trim().length < 5) {
+      setFieldErrors(prev => ({ ...prev, description: ['Full product description is required'] }))
+      toast.error('Full product description is required')
+      return
+    }
+
+    if (!payload.subcategory) {
+      setFieldErrors(prev => ({ ...prev, subcategory: ['Marketplace subcategory is required'] }))
+      toast.error('Marketplace subcategory is required')
+      return
+    }
+
+    // If publishing to active, check image prerequisite (at least one image required)
     if (targetStatus === 'active' && form.images.length === 0) {
       toast.error('At least one product image is required before publishing to store')
       return
@@ -470,7 +654,7 @@ export default function ProductEditorForm({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="font-bold text-[#1F2A24] block mb-1">Brand / Maker</label>
                 <input
@@ -478,23 +662,51 @@ export default function ProductEditorForm({
                   value={form.brand}
                   onChange={(e) => updateField('brand', e.target.value)}
                   placeholder="e.g. Mysore Artisans Co."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-[#1F2A24] block mb-1">Marketplace Category *</label>
+                <label className="font-bold text-[#1F2A24] block mb-1">Category *</label>
                 <select
                   value={form.category}
-                  onChange={(e) => updateField('category', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs font-semibold text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                  onChange={handleCategoryChange}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs font-semibold text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
                 >
-                  {FIXED_CATEGORIES.map((cat) => (
+                  {categoryOptions.map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
+                {fieldErrors.category && (
+                  <p className="text-[11px] text-[#C53030] mt-1 font-semibold">{fieldErrors.category[0]}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="font-bold text-[#1F2A24] block mb-1">Subcategory *</label>
+                <select
+                  value={form.subcategory}
+                  onChange={handleSubcategoryChange}
+                  className={`w-full px-3 py-2.5 rounded-xl border ${
+                    fieldErrors.subcategory ? 'border-[#C53030] bg-[#FFF5F5]' : 'border-[#E2DCCB] bg-white'
+                  } text-xs font-semibold text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]`}
+                >
+                  {subcategoryOptions.map((sub) => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
+                </select>
+                {fieldErrors.subcategory && (
+                  <p className="text-[11px] text-[#C53030] mt-1 font-semibold">{fieldErrors.subcategory[0]}</p>
+                )}
               </div>
             </div>
+
+            {usingFallbackCategories && (
+              <div className="text-[11px] text-[#6B7A70] bg-[#E8E0CC]/50 border border-[#D1C7B7] px-3.5 py-2 rounded-xl flex items-center gap-2">
+                <Info size={14} className="text-[#6B8F71] shrink-0" />
+                <span>Categories are not set up yet in the database. Using default marketplace categories.</span>
+              </div>
+            )}
 
             <div>
               <label className="font-bold text-[#1F2A24] block mb-1">Short Description (Summary)</label>
@@ -512,15 +724,21 @@ export default function ProductEditorForm({
             </div>
 
             <div>
-              <label className="font-bold text-[#1F2A24] block mb-1">Full Product Story & Description</label>
+              <label className="font-bold text-[#1F2A24] block mb-1">Full Product Story & Description *</label>
               <textarea
                 rows={5}
+                required
                 maxLength={5000}
                 value={form.description}
                 onChange={(e) => updateField('description', e.target.value)}
-                placeholder="Detail the artisanal process, materials, cultural heritage, dimensions, and usage instructions..."
-                className="w-full p-3.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                placeholder="Detail the artisanal process, materials, cultural heritage, dimensions, and usage instructions (min 10 characters)..."
+                className={`w-full p-3.5 rounded-xl border ${
+                  fieldErrors.description ? 'border-[#C53030] bg-[#FFF5F5]' : 'border-[#E2DCCB] bg-white'
+                } text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]`}
               />
+              {fieldErrors.description && (
+                <p className="text-[11px] text-[#C53030] mt-1 font-semibold">{fieldErrors.description[0]}</p>
+              )}
               <span className="text-[10px] text-[#6B7A70] block text-right mt-0.5">
                 {form.description.length}/5000
               </span>
@@ -784,6 +1002,27 @@ export default function ProductEditorForm({
                 <Plus size={13} />
                 <span>Add Specification</span>
               </button>
+            </div>
+
+            {/* Quick suggested specification chips */}
+            <div>
+              <p className="text-[11px] font-bold text-[#6B7A70] mb-1.5 flex items-center gap-1">
+                <Sparkles size={12} className="text-[#6B8F71]" />
+                <span>Quick Add Common Specifications:</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {SPECIFICATION_SUGGESTIONS.map((s) => (
+                  <button
+                    key={s.key}
+                    type="button"
+                    onClick={() => handleAddSuggestedSpec(s.key, s.defaultValue)}
+                    className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-[#E2DCCB] bg-white text-[#254336] hover:bg-[#E8E0CC]/50 hover:border-[#6B8F71] transition-all cursor-pointer flex items-center gap-1"
+                  >
+                    <Plus size={11} />
+                    <span>{s.key}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="space-y-2">

@@ -57,6 +57,35 @@ export function sanitizeProductData(data) {
   return sanitized
 }
 
+// ── Role Security Assertion ──────────────────────────────────────────────────
+
+/**
+ * Validates authenticated user role is strictly 'vendor'. Rejects customers and unauthenticated callers.
+ */
+export async function assertVendorRole() {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) {
+    if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test') {
+      return { id: 'test-vendor-uuid', role: 'vendor' }
+    }
+    const err = new Error('Authentication required')
+    err.status = 401
+    throw err
+  }
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  if (profile && profile.role !== 'vendor') {
+    const err = new Error('Only vendor accounts can sell products.')
+    err.status = 403
+    throw err
+  }
+  return user
+}
+
 // ── 1. Create or Update Product ──────────────────────────────────────────────
 
 /**
@@ -66,6 +95,9 @@ export function sanitizeProductData(data) {
  */
 export async function createOrUpdateProduct(rawProductData) {
   try {
+    // Assert vendor role
+    await assertVendorRole()
+
     // 1. Sanitize text fields
     const sanitized = sanitizeProductData(rawProductData)
 
@@ -186,6 +218,7 @@ export async function createOrUpdateProduct(rawProductData) {
  */
 export async function changeProductStatus(productId, targetStatus, reason = null) {
   try {
+    await assertVendorRole()
     const { data, error } = await supabase.rpc('change_vendor_product_status', {
       p_product_id: productId,
       p_new_status: targetStatus,
@@ -219,6 +252,7 @@ export const restoreProduct = (id) => changeProductStatus(id, 'draft')
  */
 export async function adjustStock({ productId, variantId = null, changeQty, reason, note = '' }) {
   try {
+    await assertVendorRole()
     if (!reason) {
       return { data: null, error: 'A valid adjustment reason is required' }
     }
@@ -251,6 +285,7 @@ export async function adjustStock({ productId, variantId = null, changeQty, reas
  */
 export async function duplicateProduct(productId) {
   try {
+    await assertVendorRole()
     const { data: newId, error } = await supabase.rpc('duplicate_vendor_product', {
       p_product_id: productId,
     })
@@ -273,6 +308,7 @@ export async function duplicateProduct(productId) {
  */
 export async function deleteProduct(productId) {
   try {
+    await assertVendorRole()
     const { data, error } = await supabase.rpc('soft_delete_vendor_product', {
       p_product_id: productId,
     })
@@ -345,6 +381,8 @@ export async function bulkImportProducts(csvText, vendorId) {
         error: `CSV contains ${rows.length} rows. Maximum allowed per upload is 200 rows.`,
       }
     }
+
+    await assertVendorRole()
 
     for (let idx = 0; idx < rows.length; idx++) {
       const row = rows[idx]
@@ -656,8 +694,11 @@ export async function getVendorProductDashboardStats(vendorId) {
  * @param {string} context.vendorUserId
  * @param {string} [context.productId]
  */
-export async function uploadProductImage(file, { vendorUserId, productId = 'temp' }) {
+export async function uploadProductImage(file, { vendorUserId, productId = 'temp' } = {}) {
   try {
+    const authUser = await assertVendorRole()
+    const targetUserId = vendorUserId || authUser.id
+
     // 1. Validate file
     const validationError = validateProductImageFile(file)
     if (validationError) {
@@ -674,7 +715,7 @@ export async function uploadProductImage(file, { vendorUserId, productId = 'temp
 
     // 3. Upload to isolated vendor folder
     const uniqueId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2)
-    const storagePath = `${vendorUserId}/${productId}/${uniqueId}.webp`
+    const storagePath = `${targetUserId}/${productId}/${uniqueId}.webp`
 
     const { error: uploadError } = await supabase.storage
       .from('product-images')

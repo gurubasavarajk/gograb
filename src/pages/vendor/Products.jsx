@@ -46,30 +46,55 @@ export default function VendorProducts() {
         return
       }
 
-      const { data: vData } = await supabase
-        .from('vendors')
-        .select('*')
-        .eq('profile_id', user.id)
-        .single()
+      let vId = null
+      try {
+        const { data: vData } = await supabase
+          .from('vendors')
+          .select('*')
+          .eq('profile_id', user.id)
+          .maybeSingle()
+        if (vData) {
+          setVendorData(vData)
+          vId = vData.id
+        }
+      } catch {
+        // vendors table might not be in schema cache yet
+      }
 
-      if (vData) {
-        setVendorData(vData)
-        const { data: pData, error: pError } = await supabase
+      let pData = null
+      let pError = null
+
+      if (vId) {
+        const res = await supabase
           .from('products')
           .select(`
             *,
             product_images ( id, public_url, is_primary, sort_order )
           `)
-          .eq('vendor_id', vData.id)
+          .eq('vendor_id', vId)
           .is('deleted_at', null)
           .order('created_at', { ascending: false })
+        pData = res.data
+        pError = res.error
+      }
 
-        if (!pError && pData) {
-          setProducts(pData)
-        } else {
-          setProducts([])
+      if (!pData || pError) {
+        // Fallback for schemas using seller_id
+        const fallbackRes = await supabase
+          .from('products')
+          .select(`
+            *,
+            product_images ( id, public_url, is_primary, sort_order )
+          `)
+          .eq('seller_id', user.id)
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+        if (!fallbackRes.error && fallbackRes.data) {
+          pData = fallbackRes.data
         }
       }
+
+      setProducts(pData || [])
     } catch (err) {
       console.warn('Failed to load vendor products:', err)
       setProducts([])

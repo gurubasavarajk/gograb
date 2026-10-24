@@ -107,6 +107,7 @@ export const detailedProductSchema = z
     name: z.string().min(3, 'Product title must be between 3 and 150 characters').max(150, 'Product title must be between 3 and 150 characters'),
     brand: z.string().max(100).optional().nullable().or(z.literal('')),
     category: z.string().min(1, 'Marketplace category is required'),
+    subcategory: z.string().optional().nullable().or(z.literal('')),
     category_id: z.string().uuid().optional().nullable(),
     subcategory_id: z.string().uuid().optional().nullable(),
     short_description: z.string().max(300, 'Short description cannot exceed 300 characters').optional().nullable().or(z.literal('')),

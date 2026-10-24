@@ -87,3 +87,15 @@ export const CATEGORY_DETAILS = [
     bg: '#FAF8F2',
   },
 ]
+
+export const FALLBACK_SUBCATEGORIES = {
+  'Flowers & Gifts': ['Bouquets', 'Potted Plants', 'Gift Hampers', 'Preserved Flowers', 'Greeting Cards'],
+  'Handicrafts': ['Brassware', 'Pottery & Ceramics', 'Woodcrafts', 'Stone Carvings', 'Handmade Toys'],
+  'Fashion': ['Sarees', 'Kurtas & Tunics', 'Handmade Jewelry', 'Scarves & Stoles', 'Footwear'],
+  'Food & Sweets': ['Traditional Sweets', 'Savory Snacks', 'Spices & Masalas', 'Tea & Coffee', 'Pickles & Preserves'],
+  'Home & Decor': ['Linens & Bedding', 'Lamps & Lighting', 'Wall Decor', 'Cushions & Throws', 'Kitchenware'],
+  'Groceries': ['Cold-Pressed Oils', 'Grains & Millets', 'Organic Pulses', 'Raw Honey', 'Dry Fruits & Nuts'],
+  'Beauty & Care': ['Herbal Soaps', 'Essential Oils', 'Hair Care', 'Face Cleansers', 'Ayurvedic Balms'],
+  'Electronics': ['Audio & Headphones', 'Cables & Chargers', 'Smart Gadgets', 'Lighting Accessories', 'Phone Accessories'],
+  'Books & Stationery': ['Handmade Journals', 'Regional Literature', 'Artisan Pens', 'Bookmarks', 'Desk Organizers'],
+}
