@@ -17,13 +17,13 @@ export const Button = forwardRef(function Button(
   ref
 ) {
   const baseClasses =
-    'inline-flex items-center justify-center gap-2 font-medium font-sans rounded-xl transition-all duration-200 select-none cursor-pointer focus-visible:ring-2 focus-visible:ring-[#6B8F71] focus-visible:ring-offset-2 active:scale-[0.98] disabled:opacity-55 disabled:cursor-not-allowed disabled:pointer-events-none'
+    'inline-flex items-center justify-center gap-2 font-medium font-sans rounded-xl whitespace-nowrap transition-all duration-200 select-none cursor-pointer focus-visible:ring-2 focus-visible:ring-[#6B8F71] focus-visible:ring-offset-2 active:scale-[0.98] disabled:opacity-55 disabled:cursor-not-allowed disabled:pointer-events-none'
 
   const sizeClasses = {
     sm: 'text-xs px-3 py-1.5 h-8',
-    md: 'text-sm px-4 py-2.5 h-10',
-    lg: 'text-base px-6 py-3 h-12 font-semibold',
-  }[size] || 'text-sm px-4 py-2.5 h-10'
+    md: 'text-sm px-4 py-2.5 min-h-[44px] h-11',
+    lg: 'text-base px-6 py-3 min-h-[48px] h-12 font-semibold',
+  }[size] || 'text-sm px-4 py-2.5 min-h-[44px] h-11'
 
   const variantClasses = {
     primary:
@@ -48,13 +48,13 @@ export const Button = forwardRef(function Button(
       {...props}
     >
       {loading ? (
-        <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+        <Loader2 className="w-[18px] h-[18px] animate-spin shrink-0" aria-hidden="true" />
       ) : LeftIcon ? (
-        <LeftIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <LeftIcon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
       ) : null}
-      <span>{children}</span>
+      <span className="truncate">{children}</span>
       {!loading && RightIcon && (
-        <RightIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <RightIcon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
       )}
     </button>
   )

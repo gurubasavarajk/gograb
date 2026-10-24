@@ -150,15 +150,15 @@ export default function ProductCard({ product, className = '' }) {
             <span>{vendorName}</span>
           </Link>
 
-          {/* Product Title */}
-          <Link to={`/products/${product.id}`}>
-            <h3 className="text-sm font-semibold font-sans text-[#1F2A24] line-clamp-2 group-hover:text-[#254336] transition-colors leading-snug">
+          {/* Product Title - clamped to 2 lines with fixed min-height so all cards align */}
+          <Link to={`/products/${product.id}`} className="block">
+            <h3 className="text-sm font-semibold font-sans text-[#1F2A24] line-clamp-2 min-h-[2.5rem] group-hover:text-[#254336] transition-colors leading-snug">
               {product.name}
             </h3>
           </Link>
 
           {/* Star Rating (shows only when real reviews/ratings exist) */}
-          <div className="pt-0.5">
+          <div className="pt-0.5 min-h-[1.25rem] flex items-center">
             <RatingStars
               rating={product.rating || product.average_rating || 0}
               count={product.reviews_count || product.review_count || 0}
@@ -170,11 +170,11 @@ export default function ProductCard({ product, className = '' }) {
         {/* ── Price and Quick Add to Cart ── */}
         <div className="flex items-center justify-between pt-2 border-t border-[#E2DCCB]/60 mt-auto">
           <div className="flex flex-col leading-none">
-            <span className="text-base sm:text-lg font-bold font-serif text-[#1F2A24]">
+            <span className="text-base sm:text-lg font-bold font-serif text-[#1F2A24] tabular-nums">
               {formatPrice(product.price)}
             </span>
             {product.original_price && product.original_price > product.price && (
-              <span className="text-[11px] text-[#6B7A70] line-through mt-0.5">
+              <span className="text-[11px] text-[#6B7A70] line-through mt-0.5 tabular-nums">
                 {formatPrice(product.original_price)}
               </span>
             )}
