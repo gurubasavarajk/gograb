@@ -9,8 +9,11 @@ import { ProtectedRoute, GuestRoute } from '@/components/auth/ProtectedRoute'
 import { ROUTES } from '@/constants/routes'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
+import SplashScreen from '@/components/common/SplashScreen'
 
 // ── Lazy-loaded pages ──────────────────────────────────────────
+const RoleSelection   = lazy(() => import('@/pages/common/RoleSelection'))
+const AccessDenied    = lazy(() => import('@/pages/common/AccessDenied'))
 const Home            = lazy(() => import('@/pages/Home'))
 const LocalShops      = lazy(() => import('@/pages/customer/LocalShops'))
 
@@ -21,6 +24,7 @@ const CustomerSignup  = lazy(() => import('@/pages/customer/Signup'))
 // Vendor auth
 const VendorLogin     = lazy(() => import('@/pages/vendor/Login'))
 const VendorSignup    = lazy(() => import('@/pages/vendor/Signup'))
+const VendorOnboarding = lazy(() => import('@/pages/vendor/Onboarding'))
 
 // Universal auth recovery
 const ForgotPassword  = lazy(() => import('@/pages/auth/ForgotPassword'))
@@ -85,14 +89,20 @@ function AuthLayout({ children }) {
 export default function App() {
   return (
     <BrowserRouter>
+      {/* ── Go Grab Session Intro Splash ── */}
+      <SplashScreen />
+
       <AuthProvider>
         <LanguageProvider>
           <CompareProvider>
             <Suspense fallback={<PageLoader />}>
               <Routes>
 
-            {/* ── Public Routes ── */}
-            <Route path={ROUTES.HOME} element={
+            {/* ── Entry & Role Selection ── */}
+            <Route path={ROUTES.HOME} element={<RoleSelection />} />
+
+            {/* ── Customer Public Routes ── */}
+            <Route path={ROUTES.CUSTOMER_HOME} element={
               <PublicLayout><Home /></PublicLayout>
             } />
             <Route path={ROUTES.LOCAL_SHOPS} element={
@@ -104,6 +114,12 @@ export default function App() {
             <Route path={ROUTES.SHOP_STOREFRONT} element={
               <PublicLayout><ShopStorefront /></PublicLayout>
             } />
+            <Route path={ROUTES.CART} element={
+              <PublicLayout><Cart /></PublicLayout>
+            } />
+
+            {/* ── Access Denied Screen ── */}
+            <Route path={ROUTES.ACCESS_DENIED} element={<AccessDenied />} />
 
             {/* ── Customer Auth (Guest-only) ── */}
             <Route path={ROUTES.CUSTOMER_LOGIN} element={
@@ -144,11 +160,6 @@ export default function App() {
                 <PublicLayout><CustomerDash /></PublicLayout>
               </ProtectedRoute>
             } />
-            <Route path={ROUTES.CART} element={
-              <ProtectedRoute requiredRole="customer">
-                <PublicLayout><Cart /></PublicLayout>
-              </ProtectedRoute>
-            } />
             <Route path={ROUTES.WISHLIST} element={
               <ProtectedRoute requiredRole="customer">
                 <PublicLayout><Wishlist /></PublicLayout>
@@ -176,6 +187,11 @@ export default function App() {
             } />
 
             {/* ── Vendor Protected Routes ── */}
+            <Route path={ROUTES.VENDOR_ONBOARDING} element={
+              <ProtectedRoute requiredRole="vendor">
+                <VendorOnboarding />
+              </ProtectedRoute>
+            } />
             <Route path={ROUTES.VENDOR_DASHBOARD} element={
               <ProtectedRoute requiredRole="vendor">
                 <PublicLayout><VendorDashboard /></PublicLayout>

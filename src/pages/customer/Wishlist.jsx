@@ -34,7 +34,7 @@ export default function Wishlist() {
             <p className="text-xs text-slate-500">Your shortlisted products saved for later</p>
           </div>
           <Link
-            to={ROUTES.HOME}
+            to={ROUTES.CUSTOMER_HOME}
             className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
           >
             <ArrowLeft size={14} /> Continue Shopping
@@ -80,7 +80,7 @@ export default function Wishlist() {
                 title="Your wishlist is empty"
                 description="Save items you love by tapping the heart icon on any product card while browsing."
                 actionLabel="Explore Products"
-                actionLink={ROUTES.HOME}
+                actionLink={ROUTES.CUSTOMER_HOME}
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">

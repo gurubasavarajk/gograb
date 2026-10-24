@@ -47,8 +47,23 @@ export default function VendorLogin() {
       return
     }
 
+    // Save vendor role
+    localStorage.setItem('gograb_last_role', 'vendor')
+
+    // Check if vendor record is complete; if incomplete send to onboarding first
+    const { data: vendorData } = await supabase
+      .from('vendors')
+      .select('id, business_name')
+      .eq('profile_id', user.id)
+      .single()
+
     toast.success('Welcome back, Vendor! 🏪')
-    navigate(from, { replace: true })
+
+    if (!vendorData || !vendorData.business_name) {
+      navigate(ROUTES.VENDOR_ONBOARDING, { replace: true })
+    } else {
+      navigate(from, { replace: true })
+    }
   }
 
   return (

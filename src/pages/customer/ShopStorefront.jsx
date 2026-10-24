@@ -253,7 +253,7 @@ export default function ShopStorefront() {
             >
               Browse Nearby Local Shops
             </Link>
-            <Link to={ROUTES.HOME} className="text-sm font-semibold text-[#254336] hover:underline">
+            <Link to={ROUTES.CUSTOMER_HOME} className="text-sm font-semibold text-[#254336] hover:underline">
               Back to Marketplace Home
             </Link>
           </div>

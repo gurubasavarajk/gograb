@@ -226,7 +226,7 @@ export default function ProductDetail() {
           title="Product Not Found"
           description="The product you are looking for is either unavailable, has been delisted, or does not exist."
           actionLabel="Browse All Products"
-          actionLink={ROUTES.HOME}
+          actionLink={ROUTES.CUSTOMER_HOME}
         />
       </div>
     )
@@ -248,11 +248,11 @@ export default function ProductDetail() {
 
         {/* ── Breadcrumbs ── */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 overflow-x-auto whitespace-nowrap py-1">
-          <Link to={ROUTES.HOME} className="hover:text-[#254336] transition-colors">Home</Link>
+          <Link to={ROUTES.CUSTOMER_HOME} className="hover:text-[#254336] transition-colors">Home</Link>
           <ChevronRight size={12} />
           {product.category && (
             <>
-              <Link to={`/?category=${encodeURIComponent(product.category)}`} className="hover:text-[#254336] transition-colors">
+              <Link to={`/customer?category=${encodeURIComponent(product.category)}`} className="hover:text-[#254336] transition-colors">
                 {product.category}
               </Link>
               <ChevronRight size={12} />

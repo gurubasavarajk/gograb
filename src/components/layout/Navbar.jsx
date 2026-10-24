@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   Search, ShoppingCart, Heart, User, Store, ChevronDown,
-  Menu, X, LogOut, Package, MapPin, Sparkles, ShieldCheck, Mic, MicOff, Globe
+  Menu, X, LogOut, Package, MapPin, Sparkles, ShieldCheck, Mic, MicOff, Globe, Repeat
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/constants/routes'
@@ -103,7 +103,8 @@ export default function Navbar() {
 
   const handleSignOut = async () => {
     await signOut()
-    navigate(ROUTES.HOME)
+    localStorage.removeItem('gograb_last_role')
+    navigate(ROUTES.ROLE_SELECTION)
   }
 
   return (
@@ -122,7 +123,7 @@ export default function Navbar() {
               {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
 
-            <Link to={ROUTES.HOME} className="flex items-center gap-2 group">
+            <Link to={ROUTES.CUSTOMER_HOME} className="flex items-center gap-2 group">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-emerald-500 flex items-center justify-center text-white font-bold text-xl shadow-sm group-hover:scale-105 transition-transform">
                 G
               </div>
@@ -204,6 +205,16 @@ export default function Navbar() {
                 <option value="hi" className="dark:bg-[#141724]">हिन्दी</option>
               </select>
             </div>
+
+            {/* Small Switch Role link for quick role change */}
+            <Link
+              to="/?select=true"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
+              title="Switch between Customer and Vendor mode"
+            >
+              <Repeat size={13} className="text-emerald-600 shrink-0" />
+              <span className="hidden sm:inline">Switch Role</span>
+            </Link>
 
             {/* Become a Seller Link */}
             {!isVendor && (
@@ -405,7 +416,7 @@ export default function Navbar() {
             {MAIN_CATEGORIES.slice(1).map((cat) => (
               <li key={cat}>
                 <Link
-                  to={`/?category=${encodeURIComponent(cat)}`}
+                  to={`/customer?category=${encodeURIComponent(cat)}`}
                   className="px-3 py-1 rounded-md hover:text-emerald-600 hover:bg-white dark:hover:bg-white/5 transition-all whitespace-nowrap"
                 >
                   {cat}
@@ -414,7 +425,7 @@ export default function Navbar() {
             ))}
             <li>
               <Link
-                to={ROUTES.HOME}
+                to={ROUTES.CUSTOMER_HOME}
                 className="px-3 py-1 rounded-md text-orange-600 dark:text-orange-400 font-bold hover:underline whitespace-nowrap"
               >
                 Top Deals
@@ -439,7 +450,7 @@ export default function Navbar() {
             {MAIN_CATEGORIES.map((cat) => (
               <Link
                 key={cat}
-                to={`/?category=${encodeURIComponent(cat)}`}
+                to={`/customer?category=${encodeURIComponent(cat)}`}
                 className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
               >
                 {cat}

@@ -108,7 +108,7 @@ export default function OrderHistory() {
             <p className="text-xs text-slate-500">Track and manage past purchases and deliveries</p>
           </div>
           <Link
-            to={ROUTES.HOME}
+            to={ROUTES.CUSTOMER_HOME}
             className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
           >
             <ArrowLeft size={14} /> Continue Shopping
@@ -159,7 +159,7 @@ export default function OrderHistory() {
                 title="No orders yet"
                 description="You haven’t placed any orders yet. Discover trending products from verified vendors and start shopping."
                 actionLabel="Start Shopping"
-                actionLink={ROUTES.HOME}
+                actionLink={ROUTES.CUSTOMER_HOME}
               />
             ) : (
               <div className="space-y-4">

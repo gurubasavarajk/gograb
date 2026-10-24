@@ -11,7 +11,7 @@ import toast from 'react-hot-toast'
 export default function CustomerLogin() {
   const navigate  = useNavigate()
   const location  = useLocation()
-  const from      = location.state?.from?.pathname ?? ROUTES.HOME
+  const from      = location.state?.from?.pathname ?? ROUTES.CUSTOMER_HOME
   const [showPw, setShowPw] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -53,8 +53,9 @@ export default function CustomerLogin() {
       return
     }
 
+    localStorage.setItem('gograb_last_role', 'customer')
     toast.success('Welcome back! 👋')
-    navigate(from, { replace: true })
+    navigate(from === '/' ? ROUTES.CUSTOMER_HOME : from, { replace: true })
   }
 
   return (

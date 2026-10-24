@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { useCart } from '@/hooks/useCart'
 import { useWishlist } from '@/hooks/useWishlist'
+import { useAuth } from '@/context/AuthContext'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
 import EmptyState from '@/components/common/EmptyState'
@@ -13,12 +14,22 @@ import { Skeleton } from '@/components/common/Skeleton'
 import toast from 'react-hot-toast'
 
 export default function Cart() {
+  const { user, isCustomer } = useAuth()
   const { items, itemCount, totalAmount, updateQuantity, removeFromCart, clearCart, loading } = useCart()
   const { addToWishlist } = useWishlist()
   const navigate = useNavigate()
 
   const [promoCode, setPromoCode] = useState('')
   const [discount, setDiscount] = useState(0)
+
+  const handleProceedCheckout = () => {
+    if (!user || !isCustomer) {
+      toast('Please sign in or create an account to proceed to checkout.', { icon: '🔐' })
+      navigate(ROUTES.CUSTOMER_LOGIN, { state: { from: { pathname: ROUTES.CHECKOUT } } })
+      return
+    }
+    navigate(ROUTES.CHECKOUT)
+  }
 
   const handleApplyPromo = (e) => {
     e.preventDefault()
@@ -73,7 +84,7 @@ export default function Cart() {
           title="Your cart is empty"
           description="Looks like you haven’t added anything to your cart yet. Explore our wide range of products from verified vendors."
           actionLabel="Continue Shopping"
-          actionLink={ROUTES.HOME}
+          actionLink={ROUTES.CUSTOMER_HOME}
         />
       </div>
     )
@@ -92,7 +103,7 @@ export default function Cart() {
             <p className="text-xs text-slate-500">Review items before proceeding to checkout</p>
           </div>
           <Link
-            to={ROUTES.HOME}
+            to={ROUTES.CUSTOMER_HOME}
             className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
           >
             <ArrowLeft size={14} /> Continue Shopping
@@ -254,10 +265,10 @@ export default function Cart() {
 
               {/* Checkout CTA */}
               <button
-                onClick={() => navigate(ROUTES.CHECKOUT)}
-                className="w-full py-3 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm hover:shadow cursor-pointer"
+                onClick={handleProceedCheckout}
+                className="w-full py-3.5 px-4 rounded-xl bg-[#254336] hover:bg-[#1e362c] active:bg-[#15251e] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg cursor-pointer"
               >
-                <span>Place Order</span>
+                <span>Proceed to Checkout</span>
                 <ArrowRight size={16} />
               </button>
 

@@ -63,11 +63,11 @@ export default function Footer() {
           <div>
             <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">About GoGrab</h3>
             <ul className="space-y-2 text-xs text-slate-400">
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">About Us</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Careers</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Press & Media</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Corporate Information</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">GoGrab Stories</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">About Us</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Careers</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Press & Media</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Corporate Information</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">GoGrab Stories</Link></li>
             </ul>
           </div>
 
@@ -76,10 +76,10 @@ export default function Footer() {
             <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">Help & Support</h3>
             <ul className="space-y-2 text-xs text-slate-400">
               <li><Link to={ROUTES.ORDER_HISTORY} className="hover:text-emerald-400 transition-colors">Track Order</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Shipping & Delivery</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Cancellation & Returns</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">FAQ & Contact Us</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Report Infringement</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Shipping & Delivery</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Cancellation & Returns</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">FAQ & Contact Us</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Report Infringement</Link></li>
             </ul>
           </div>
 
@@ -87,11 +87,11 @@ export default function Footer() {
           <div>
             <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">Consumer Policies</h3>
             <ul className="space-y-2 text-xs text-slate-400">
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Terms of Use</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Security & Privacy</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Grievance Redressal</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">EPR Compliance</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Sitemap</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Terms of Use</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Security & Privacy</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Grievance Redressal</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">EPR Compliance</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Sitemap</Link></li>
             </ul>
           </div>
 
@@ -101,9 +101,9 @@ export default function Footer() {
             <ul className="space-y-2 text-xs text-slate-400">
               <li><Link to={ROUTES.VENDOR_SIGNUP} className="hover:text-emerald-400 transition-colors text-emerald-400 font-semibold">Register as a Seller</Link></li>
               <li><Link to={ROUTES.VENDOR_LOGIN} className="hover:text-emerald-400 transition-colors">Seller Console Login</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Seller Learning Hub</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Fee Schedule & Payouts</Link></li>
-              <li><Link to={ROUTES.HOME} className="hover:text-emerald-400 transition-colors">Advertising on GoGrab</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Seller Learning Hub</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Fee Schedule & Payouts</Link></li>
+              <li><Link to={ROUTES.CUSTOMER_HOME} className="hover:text-emerald-400 transition-colors">Advertising on GoGrab</Link></li>
             </ul>
           </div>
 

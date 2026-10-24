@@ -28,9 +28,9 @@ export function ProtectedRoute({ children, requiredRole }) {
     return <Navigate to={loginPath} state={{ from: location }} replace />
   }
 
-  // Role check — prevents cross-role access
+  // Role check — prevents cross-role access with dedicated Access Denied screen
   if (requiredRole && profile?.role !== requiredRole) {
-    return <Navigate to={ROUTES.HOME} replace />
+    return <Navigate to={ROUTES.ACCESS_DENIED} state={{ requiredRole, from: location }} replace />
   }
 
   return children
@@ -56,7 +56,7 @@ export function GuestRoute({ children }) {
   if (user && profile) {
     const dest = profile.role === 'vendor'
       ? ROUTES.VENDOR_DASHBOARD
-      : ROUTES.CUSTOMER_DASHBOARD
+      : ROUTES.CUSTOMER_HOME
     return <Navigate to={dest} replace />
   }
 

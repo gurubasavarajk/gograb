@@ -581,7 +581,7 @@ export default function Home() {
                   title="No products available yet"
                   description="Our verified sellers are preparing fresh catalogs. Check back shortly or browse other categories to discover great items."
                   actionLabel={categoryParam !== 'All' ? 'View All Categories' : 'Become a Seller'}
-                  actionLink={categoryParam !== 'All' ? ROUTES.HOME : ROUTES.VENDOR_SIGNUP}
+                  actionLink={categoryParam !== 'All' ? ROUTES.CUSTOMER_HOME : ROUTES.VENDOR_SIGNUP}
                   secondaryLabel="Refresh Catalog"
                   onSecondaryAction={fetchProducts}
                 />

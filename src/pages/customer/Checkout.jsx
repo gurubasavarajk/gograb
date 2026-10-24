@@ -138,7 +138,7 @@ export default function Checkout() {
           title="Your cart is empty"
           description="You cannot checkout without items in your cart. Discover products from verified vendors to get started."
           actionLabel="Return to Shop"
-          actionLink={ROUTES.HOME}
+          actionLink={ROUTES.CUSTOMER_HOME}
         />
       </div>
     )

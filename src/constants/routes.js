@@ -1,9 +1,11 @@
 export const ROUTES = {
   HOME: '/',
+  ROLE_SELECTION: '/',
   LOCAL_SHOPS: '/shops',
   SHOP_STOREFRONT: '/shop/:slug',
 
   // Customer
+  CUSTOMER_HOME:     '/customer',
   CUSTOMER_LOGIN:    '/customer/login',
   CUSTOMER_SIGNUP:   '/customer/signup',
   CUSTOMER_FORGOT:   '/customer/forgot-password',
@@ -22,6 +24,7 @@ export const ROUTES = {
   VENDOR_SIGNUP:     '/vendor/signup',
   VENDOR_FORGOT:     '/vendor/forgot-password',
   VENDOR_RESET:      '/vendor/reset-password',
+  VENDOR_ONBOARDING: '/vendor/onboarding',
   VENDOR_DASHBOARD:  '/vendor/dashboard',
   VENDOR_STOREFRONT: '/vendor/storefront',
   VENDOR_PRODUCTS:   '/vendor/products',
@@ -31,6 +34,9 @@ export const ROUTES = {
   VENDOR_ORDERS:     '/vendor/orders',
   VENDOR_ANALYTICS:  '/vendor/analytics',
   VENDOR_INQUIRIES:  '/vendor/inquiries',
+
+  // Common
+  ACCESS_DENIED:     '/access-denied',
 
   // Admin
   ADMIN_VERIFICATIONS: '/admin/verifications',
