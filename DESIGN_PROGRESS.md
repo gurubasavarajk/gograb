@@ -90,17 +90,17 @@
 
 ---
 
-## Phase 5: Vendor Shell, Dashboard, Orders, Products & Product Form
-- [ ] Vendor Shell (darker beige sidebar, logo + "Vendor Portal", active sage tint, top bar with pill search)
-- [ ] Vendor Dashboard (`/vendor/dashboard`):
-  - [ ] Welcome banner with real name & setup checklist
-  - [ ] 4 StatCards (Total Sales, Total Orders, Low Stock, Pending Orders)
-  - [ ] Recent Orders table & "Grow your store" tip card
-- [ ] Orders Management (`/vendor/orders`):
-  - [ ] Status tabs with counts, date picker, search, order rows, status action drawer
-- [ ] Products Management (`/vendor/products`):
-  - [ ] Product cards with stock pills (In Stock, Low Stock, Out of Stock, Made to Order)
-  - [ ] Two-column Add/Edit product form with image gallery and inventory mode selector
+## Phase 5: Vendor Shell, Dashboard, Orders, Products & Product Form (COMPLETED)
+- [x] Vendor Shell (darker beige sidebar, logo + "Vendor Portal", active sage tint, top bar with pill search)
+- [x] Vendor Dashboard (`/vendor/dashboard`):
+  - [x] Welcome banner with real name & setup checklist
+  - [x] 4 StatCards (Total Sales, Total Orders, Low Stock, Pending Orders)
+  - [x] Recent Orders table & "Grow your store" tip card
+- [x] Orders Management (`/vendor/orders`):
+  - [x] Status tabs with counts, date picker, search, order rows, status action drawer
+- [x] Products Management (`/vendor/products`):
+  - [x] Product cards with stock pills (In Stock, Low Stock, Out of Stock, Made to Order)
+  - [x] Two-column Add/Edit product form with image gallery and inventory mode selector
 
 ---
 

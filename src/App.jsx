@@ -10,6 +10,7 @@ import { ROUTES } from '@/constants/routes'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
 import MobileTabBar from '@/components/layout/MobileTabBar'
+import VendorLayout from '@/components/layout/VendorLayout'
 import SplashScreen from '@/components/common/SplashScreen'
 
 // ── Lazy-loaded pages ──────────────────────────────────────────
@@ -200,47 +201,47 @@ export default function App() {
             } />
             <Route path={ROUTES.VENDOR_DASHBOARD} element={
               <ProtectedRoute requiredRole="vendor">
-                <PublicLayout><VendorDashboard /></PublicLayout>
+                <VendorLayout><VendorDashboard /></VendorLayout>
               </ProtectedRoute>
             } />
             <Route path={ROUTES.VENDOR_STOREFRONT} element={
               <ProtectedRoute requiredRole="vendor">
-                <PublicLayout><StorefrontEditor /></PublicLayout>
+                <VendorLayout><StorefrontEditor /></VendorLayout>
               </ProtectedRoute>
             } />
             <Route path={ROUTES.VENDOR_PRODUCTS} element={
               <ProtectedRoute requiredRole="vendor">
-                <PublicLayout><VendorProducts /></PublicLayout>
+                <VendorLayout><VendorProducts /></VendorLayout>
               </ProtectedRoute>
             } />
             <Route path={ROUTES.VENDOR_ADD_PRODUCT} element={
               <ProtectedRoute requiredRole="vendor">
-                <PublicLayout><AddProduct /></PublicLayout>
+                <VendorLayout><AddProduct /></VendorLayout>
               </ProtectedRoute>
             } />
             <Route path={ROUTES.VENDOR_EDIT_PRODUCT} element={
               <ProtectedRoute requiredRole="vendor">
-                <PublicLayout><EditProduct /></PublicLayout>
+                <VendorLayout><EditProduct /></VendorLayout>
               </ProtectedRoute>
             } />
             <Route path={ROUTES.VENDOR_INVENTORY} element={
               <ProtectedRoute requiredRole="vendor">
-                <PublicLayout><VendorInventory /></PublicLayout>
+                <VendorLayout><VendorInventory /></VendorLayout>
               </ProtectedRoute>
             } />
             <Route path={ROUTES.VENDOR_ORDERS} element={
               <ProtectedRoute requiredRole="vendor">
-                <PublicLayout><VendorOrders /></PublicLayout>
+                <VendorLayout><VendorOrders /></VendorLayout>
               </ProtectedRoute>
             } />
             <Route path={ROUTES.VENDOR_ANALYTICS} element={
               <ProtectedRoute requiredRole="vendor">
-                <PublicLayout><VendorAnalytics /></PublicLayout>
+                <VendorLayout><VendorAnalytics /></VendorLayout>
               </ProtectedRoute>
             } />
             <Route path={ROUTES.VENDOR_INQUIRIES} element={
               <ProtectedRoute requiredRole="vendor">
-                <PublicLayout><VendorInquiries /></PublicLayout>
+                <VendorLayout><VendorInquiries /></VendorLayout>
               </ProtectedRoute>
             } />
 
