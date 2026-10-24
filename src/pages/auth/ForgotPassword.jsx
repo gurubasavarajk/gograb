@@ -6,7 +6,7 @@ import { Mail, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { forgotPasswordSchema } from '@/lib/validators'
 import { ROUTES } from '@/constants/routes'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
 import { Button, Input } from '@/components/ui'
 
@@ -56,7 +56,7 @@ export default function ForgotPassword() {
 
       <div className="w-full max-w-md bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-8 sm:p-10 shadow-soft animate-fade-in relative z-10 space-y-6">
         <div className="flex justify-center pb-2">
-          <GoGrabLogo variant={isVendor ? 'vendor' : 'customer'} size="md" />
+          <Logo variant="full" size="md" alt="Go Grab" />
         </div>
 
         {submitted ? (

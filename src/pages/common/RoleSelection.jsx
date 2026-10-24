@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { ShoppingBag, Store, ArrowRight } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/constants/routes'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
 
 export default function RoleSelection() {
@@ -59,7 +59,7 @@ export default function RoleSelection() {
 
       {/* ── Top Header Bar ── */}
       <header className="max-w-5xl w-full mx-auto flex items-center justify-between pb-6 border-b border-[#E2DCCB] relative z-10">
-        <GoGrabLogo variant="customer" size="md" />
+        <Logo variant="full" size="sm" asLink={true} to="/" alt="Go Grab" />
 
         <div className="flex items-center gap-2 text-xs">
           <span className="text-[#6B7A70] hidden sm:inline">Already have an account?</span>
@@ -74,7 +74,10 @@ export default function RoleSelection() {
 
       {/* ── Main Content ── */}
       <main className="max-w-4xl w-full mx-auto my-auto py-8 sm:py-12 space-y-8 text-center relative z-10 animate-fade-in">
-        <div className="space-y-3 max-w-2xl mx-auto">
+        <div className="space-y-4 max-w-2xl mx-auto flex flex-col items-center">
+          <div className="p-3 bg-white rounded-2xl shadow-xs border border-[#E2DCCB]/60 inline-flex items-center justify-center">
+            <Logo variant="full" size="md" alt="Go Grab" />
+          </div>
           <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#1F2A24] tracking-tight">
             Welcome to Go Grab
           </h1>

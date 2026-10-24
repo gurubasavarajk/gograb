@@ -20,7 +20,7 @@ import { ROUTES } from '@/constants/routes'
 import { useCart } from '@/hooks/useCart'
 import { useWishlist } from '@/hooks/useWishlist'
 import { FIXED_CATEGORIES } from '@/constants/categories'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { IconButton, Avatar, SearchBar } from '@/components/ui'
 import toast from 'react-hot-toast'
 
@@ -111,10 +111,27 @@ export default function Navbar() {
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <div className="flex items-center justify-between h-18 gap-4">
 
-          {/* ── Left: Brand Logo ── */}
-          <Link to={ROUTES.CUSTOMER_HOME} className="shrink-0 flex items-center">
-            <GoGrabLogo variant="customer" size="md" />
-          </Link>
+          {/* ── Left: Brand Logo (36-44px desktop, 28-32px mobile) ── */}
+          <div className="shrink-0 flex items-center">
+            <div className="hidden sm:block">
+              <Logo
+                variant="horizontal"
+                size="lg"
+                asLink={true}
+                to={ROUTES.CUSTOMER_HOME}
+                alt="Go Grab"
+              />
+            </div>
+            <div className="block sm:hidden">
+              <Logo
+                variant="horizontal"
+                size="sm"
+                asLink={true}
+                to={ROUTES.CUSTOMER_HOME}
+                alt="Go Grab"
+              />
+            </div>
+          </div>
 
           {/* ── Center-Left: Desktop Navigation Links ── */}
           <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-6 text-sm font-semibold text-[#1F2A24]">

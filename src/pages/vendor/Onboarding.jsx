@@ -7,7 +7,7 @@ import { ROUTES } from '@/constants/routes'
 import { FIXED_CATEGORIES } from '@/constants/categories'
 import { QRCodeSVG } from 'qrcode.react'
 import toast from 'react-hot-toast'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
 import { Button, Input, Select, Toggle, StepperProgress } from '@/components/ui'
 
@@ -146,7 +146,7 @@ export default function VendorOnboarding() {
       <div className="max-w-3xl mx-auto space-y-8 relative z-10">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-[#E2DCCB]">
-          <GoGrabLogo variant="vendor" size="md" />
+          <Logo variant="horizontal" size="md" alt="Go Grab" />
           <Link
             to={ROUTES.VENDOR_DASHBOARD}
             className="text-xs font-semibold text-[#6B7A70] hover:text-[#254336] transition-colors"
@@ -360,7 +360,7 @@ export default function VendorOnboarding() {
               className="max-w-xs mx-auto bg-white border-2 border-[#254336] rounded-2xl p-6 shadow-lift space-y-4 text-center print:border-none print:shadow-none"
             >
               <div className="flex items-center justify-center gap-1.5 pb-2 border-b border-[#E2DCCB]">
-                <GoGrabLogo variant="compact" size="sm" />
+                <Logo variant="horizontal" size="sm" alt="Go Grab" />
               </div>
 
               <div>

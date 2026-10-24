@@ -10,7 +10,7 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { BotanicalFlourish, BotanicalCrest } from '@/components/common/BotanicalDecoration'
 import ImagePlaceholder from '@/components/common/ImagePlaceholder'
 import {
@@ -94,7 +94,7 @@ export default function DesignPreview() {
         {/* Header */}
         <div className="border-b border-[#E2DCCB] pb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
-            <GoGrabLogo variant="customer" size="lg" />
+            <Logo variant="horizontal" size="lg" />
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-[#1F2A24] mt-2">
               Design System & Component Showcase
             </h1>
@@ -138,15 +138,22 @@ export default function DesignPreview() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-            <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-4 flex items-center justify-center">
-              <GoGrabLogo variant="customer" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+            <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-4 flex flex-col items-center justify-center gap-2">
+              <span className="text-[10px] font-bold uppercase text-[#6B7A70]">Horizontal</span>
+              <Logo variant="horizontal" size="md" />
             </div>
-            <div className="bg-[#254336] border border-[#1B3127] rounded-2xl p-4 flex items-center justify-center">
-              <GoGrabLogo variant="vendor" light />
+            <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-4 flex flex-col items-center justify-center gap-2">
+              <span className="text-[10px] font-bold uppercase text-[#6B7A70]">Full Logo</span>
+              <Logo variant="full" size="md" />
             </div>
-            <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-4 flex items-center justify-center">
-              <GoGrabLogo variant="emblem" size="lg" />
+            <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-4 flex flex-col items-center justify-center gap-2">
+              <span className="text-[10px] font-bold uppercase text-[#6B7A70]">Icon Emblem</span>
+              <Logo variant="icon" size="md" />
+            </div>
+            <div className="bg-[#254336] border border-[#1B3127] rounded-2xl p-4 flex flex-col items-center justify-center gap-2">
+              <span className="text-[10px] font-bold uppercase text-[#E8E0CC]">On Dark Card</span>
+              <Logo variant="horizontal" size="sm" onDark={true} />
             </div>
           </div>
         </section>

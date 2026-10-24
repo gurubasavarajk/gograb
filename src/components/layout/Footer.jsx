@@ -10,7 +10,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { ROUTES } from '@/constants/routes'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { BotanicalFlourish, BotanicalCrest } from '@/components/common/BotanicalDecoration'
 
 export default function Footer() {
@@ -74,7 +74,7 @@ export default function Footer() {
 
           {/* Col 1: Brand & About */}
           <div className="md:col-span-2 space-y-4">
-            <GoGrabLogo variant="customer" size="md" />
+            <Logo variant="horizontal" size="md" asLink={true} to={ROUTES.CUSTOMER_HOME} alt="Go Grab" />
             <p className="text-xs sm:text-sm text-[#6B7A70] leading-relaxed max-w-sm">
               Go Grab is India’s local-first online marketplace connecting neighborhood craftspeople, Kiranas, regional boutiques, and artisans with customers nationwide.
             </p>

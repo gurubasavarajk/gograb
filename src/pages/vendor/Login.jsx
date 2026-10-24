@@ -3,11 +3,11 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Mail, Lock, Store, AlertCircle, QrCode, TrendingUp, ShieldCheck } from 'lucide-react'
-import { supabase } from '@/lib/supabaseClient'
+import { supabase, getSupabaseConfigStatus } from '@/lib/supabaseClient'
 import { vendorLoginSchema } from '@/lib/validators'
 import { ROUTES } from '@/constants/routes'
 import toast from 'react-hot-toast'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
 import { Button, Input } from '@/components/ui'
 
@@ -23,48 +23,68 @@ export default function VendorLogin() {
 
   const onSubmit = async ({ email, password }) => {
     setLoading(true)
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-
-    if (error) {
-      setLoading(false)
-      if (error.message.includes('Email not confirmed')) {
-        setError('root', { message: 'Please verify your email first before logging in.' })
-      } else {
-        setError('root', { message: 'Incorrect email or password.' })
+    try {
+      const config = getSupabaseConfigStatus()
+      if (!config.valid) {
+        setError('root', { message: config.error })
+        return
       }
-      return
-    }
 
-    const { data: { user } } = await supabase.auth.getUser()
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single()
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
-    if (profile?.role !== 'vendor') {
-      await supabase.auth.signOut()
+      if (error) {
+        if (error.message.includes('Invalid API key') || error.status === 401) {
+          setError('root', {
+            message:
+              'Invalid Supabase API key: Check VITE_SUPABASE_ANON_KEY in your .env file (Project Settings → API → anon public key).',
+          })
+        } else if (error.message.includes('Email not confirmed')) {
+          setError('root', { message: 'Please verify your email address before logging in.' })
+        } else if (error.message.includes('Invalid login credentials')) {
+          setError('root', { message: 'Incorrect email or password. Please verify your credentials or create a vendor account.' })
+        } else {
+          setError('root', { message: error.message || 'Authentication failed. Please try again.' })
+        }
+        return
+      }
+
+      const { data: { user } } = await supabase.auth.getUser()
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single()
+
+      if (profile?.role && profile.role !== 'vendor') {
+        await supabase.auth.signOut()
+        setError('root', { message: 'This account is a customer account. Please use Customer Sign In.' })
+        return
+      }
+
+      // Save vendor role
+      localStorage.setItem('gograb_last_role', 'vendor')
+
+      // Check if vendor record is complete; if incomplete send to onboarding first
+      const { data: vendorData } = await supabase
+        .from('vendors')
+        .select('id, business_name')
+        .eq('profile_id', user.id)
+        .single()
+
+      toast.success('Welcome back, Seller! 🏪')
+
+      if (!vendorData || !vendorData.business_name) {
+        navigate(ROUTES.VENDOR_ONBOARDING, { replace: true })
+      } else {
+        navigate(from, { replace: true })
+      }
+    } catch (err) {
+      console.error('Vendor login error:', err)
+      setError('root', {
+        message: err.message || 'Unable to connect to Go Grab authentication server. Please check your network.',
+      })
+    } finally {
       setLoading(false)
-      setError('root', { message: 'This account is not a vendor account. Please use Customer Login.' })
-      return
-    }
-
-    // Save vendor role
-    localStorage.setItem('gograb_last_role', 'vendor')
-
-    // Check if vendor record is complete; if incomplete send to onboarding first
-    const { data: vendorData } = await supabase
-      .from('vendors')
-      .select('id, business_name')
-      .eq('profile_id', user.id)
-      .single()
-
-    toast.success('Welcome back, Seller! 🏪')
-
-    if (!vendorData || !vendorData.business_name) {
-      navigate(ROUTES.VENDOR_ONBOARDING, { replace: true })
-    } else {
-      navigate(from, { replace: true })
     }
   }
 
@@ -76,7 +96,7 @@ export default function VendorLogin() {
         <BotanicalFlourish position="bottom-left" color="#6B8F71" opacity={0.25} />
 
         <div className="relative z-10">
-          <GoGrabLogo variant="vendor" size="lg" light />
+          <Logo variant="full" size="md" onDark={true} alt="Go Grab" />
         </div>
 
         <div className="relative z-10 max-w-md space-y-6">
@@ -136,7 +156,7 @@ export default function VendorLogin() {
 
         <div className="w-full max-w-md bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-6 sm:p-10 shadow-soft animate-fade-in relative z-10 space-y-6">
           <div className="lg:hidden flex justify-center pb-2">
-            <GoGrabLogo variant="vendor" size="md" />
+            <Logo variant="full" size="md" alt="Go Grab" />
           </div>
 
           <div className="space-y-1">

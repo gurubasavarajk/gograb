@@ -1,17 +1,23 @@
 {
-  "name": "GoGrab — Digital Marketplace for Small Local Enterprises",
-  "short_name": "GoGrab",
-  "description": "Hyperlocal multi-vendor online shopping platform for verified neighborhood stores and artisans.",
+  "name": "Go Grab",
+  "short_name": "Go Grab",
+  "description": "Start Local. Shop Across India. Multi-vendor hyperlocal marketplace.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090a0f",
-  "theme_color": "#059669",
+  "background_color": "#F4F1E8",
+  "theme_color": "#254336",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/favicon.svg",
-      "sizes": "192x192 512x512",
-      "type": "image/svg+xml",
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],

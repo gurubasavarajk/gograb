@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { ROUTES } from '@/constants/routes'
 import { useAuth } from '@/context/AuthContext'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { Avatar, SearchBar } from '@/components/ui'
 import toast from 'react-hot-toast'
 
@@ -54,9 +54,7 @@ export default function VendorLayout({ children }) {
         <div className="space-y-6">
           {/* Logo Block */}
           <div className="px-2 pt-2">
-            <Link to={ROUTES.VENDOR_DASHBOARD} className="block">
-              <GoGrabLogo variant="vendor" size="md" />
-            </Link>
+            <Logo variant="horizontal" size="md" asLink={true} to={ROUTES.VENDOR_DASHBOARD} alt="Go Grab" />
           </div>
 
           {/* Navigation Items with Sage-Tinted Active Highlight */}
@@ -252,7 +250,7 @@ export default function VendorLayout({ children }) {
           <div className="relative w-72 max-w-[80vw] bg-[#254336] text-[#FAF8F2] p-6 flex flex-col justify-between z-10 shadow-lift animate-slide-right">
             <div className="space-y-6">
               <div className="flex items-center justify-between pb-4 border-b border-white/15">
-                <GoGrabLogo variant="vendor" size="sm" />
+                <Logo variant="horizontal" size="sm" onDark={true} asLink={true} to={ROUTES.VENDOR_DASHBOARD} alt="Go Grab" />
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}

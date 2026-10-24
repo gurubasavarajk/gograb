@@ -3,11 +3,11 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Mail, Lock, ShoppingBag, ArrowRight, ShieldCheck, Heart, Sparkles, AlertCircle } from 'lucide-react'
-import { supabase } from '@/lib/supabaseClient'
+import { supabase, getSupabaseConfigStatus } from '@/lib/supabaseClient'
 import { customerLoginSchema } from '@/lib/validators'
 import { ROUTES } from '@/constants/routes'
 import toast from 'react-hot-toast'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
 import { Button, Input } from '@/components/ui'
 
@@ -26,38 +26,56 @@ export default function CustomerLogin() {
 
   const onSubmit = async ({ email, password }) => {
     setLoading(true)
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-
-    if (error) {
-      setLoading(false)
-      if (error.message.includes('Email not confirmed')) {
-        setError('root', { message: 'Please verify your email before logging in.' })
-      } else if (error.message.includes('Invalid login credentials')) {
-        setError('root', { message: 'Incorrect email or password.' })
-      } else {
-        setError('root', { message: error.message })
+    try {
+      const config = getSupabaseConfigStatus()
+      if (!config.valid) {
+        setError('root', { message: config.error })
+        return
       }
-      return
-    }
 
-    // Verify this user is actually a customer
-    const { data: { user } } = await supabase.auth.getUser()
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single()
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
-    if (profile?.role !== 'customer') {
-      await supabase.auth.signOut()
+      if (error) {
+        if (error.message.includes('Invalid API key') || error.status === 401) {
+          setError('root', {
+            message:
+              'Invalid Supabase API key: Check VITE_SUPABASE_ANON_KEY in your .env file (Project Settings → API → anon public key).',
+          })
+        } else if (error.message.includes('Email not confirmed')) {
+          setError('root', { message: 'Please verify your email address before logging in.' })
+        } else if (error.message.includes('Invalid login credentials')) {
+          setError('root', { message: 'Incorrect email or password. Please verify your credentials or create an account.' })
+        } else {
+          setError('root', { message: error.message || 'Authentication failed. Please try again.' })
+        }
+        return
+      }
+
+      // Verify this user is actually a customer
+      const { data: { user } } = await supabase.auth.getUser()
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single()
+
+      if (profile?.role && profile.role !== 'customer') {
+        await supabase.auth.signOut()
+        setError('root', { message: 'This account is a vendor account. Please sign in via Vendor Login.' })
+        return
+      }
+
+      localStorage.setItem('gograb_last_role', 'customer')
+      toast.success('Welcome back to Go Grab! 👋')
+      navigate(from === '/' ? ROUTES.CUSTOMER_HOME : from, { replace: true })
+    } catch (err) {
+      console.error('Customer login error:', err)
+      setError('root', {
+        message: err.message || 'Unable to connect to Go Grab authentication server. Please check your network.',
+      })
+    } finally {
       setLoading(false)
-      setError('root', { message: 'This account is not a customer account. Please use Vendor Login.' })
-      return
     }
-
-    localStorage.setItem('gograb_last_role', 'customer')
-    toast.success('Welcome back to Go Grab! 👋')
-    navigate(from === '/' ? ROUTES.CUSTOMER_HOME : from, { replace: true })
   }
 
   return (
@@ -69,7 +87,7 @@ export default function CustomerLogin() {
 
         {/* Top Logo */}
         <div className="relative z-10">
-          <GoGrabLogo variant="customer" size="lg" light />
+          <Logo variant="full" size="md" onDark={true} alt="Go Grab" />
         </div>
 
         {/* Center Copy & Benefit List */}
@@ -132,7 +150,7 @@ export default function CustomerLogin() {
         <div className="w-full max-w-md bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-6 sm:p-10 shadow-soft animate-fade-in relative z-10 space-y-6">
           {/* Mobile Logo Header */}
           <div className="lg:hidden flex justify-center pb-2">
-            <GoGrabLogo variant="customer" size="md" />
+            <Logo variant="full" size="md" alt="Go Grab" />
           </div>
 
           <div className="space-y-1">

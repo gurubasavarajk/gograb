@@ -44,36 +44,29 @@ async function run() {
   })
   console.log('Form details:', JSON.stringify(formDetails, null, 2))
 
-  // Fill in inputs
+  console.log('--- Testing Customer Login ---')
+  await page.goto('http://localhost:5173/customer/login', { waitUntil: 'networkidle0' })
   await page.type('input[type="email"]', 'customer@example.com')
   await page.type('input[type="password"]', 'Password123!')
-
-  console.log('Inputs after typing:')
-  const typedValues = await page.evaluate(() => {
-    return Array.from(document.querySelectorAll('input')).map(i => ({
-      name: i.name,
-      value: i.value,
-    }))
-  })
-  console.log('Values:', JSON.stringify(typedValues))
-
-  console.log('Clicking submit...')
   await page.click('button[type="submit"]')
+  await new Promise(r => setTimeout(r, 1500))
 
-  await new Promise(r => setTimeout(r, 3000))
-
-  const afterClick = await page.evaluate(() => {
-    const errors = Array.from(document.querySelectorAll('[class*="border-[#F78B83]"], [class*="text-[#C53030]"]')).map(el => el.innerText)
-    const button = document.querySelector('button[type="submit"]')
-    return {
-      errors,
-      buttonDisabled: button?.disabled,
-      buttonText: button?.innerText,
-      currentUrl: window.location.href,
-    }
+  const customerErrors = await page.evaluate(() => {
+    return Array.from(document.querySelectorAll('[class*="border-[#F78B83]"], [class*="text-[#C53030]"]')).map(el => el.innerText.trim()).filter(Boolean)
   })
+  console.log('Customer Login Error Output:', customerErrors)
 
-  console.log('After submit result:', JSON.stringify(afterClick, null, 2))
+  console.log('--- Testing Vendor Login ---')
+  await page.goto('http://localhost:5173/vendor/login', { waitUntil: 'networkidle0' })
+  await page.type('input[type="email"]', 'vendor@example.com')
+  await page.type('input[type="password"]', 'Password123!')
+  await page.click('button[type="submit"]')
+  await new Promise(r => setTimeout(r, 1500))
+
+  const vendorErrors = await page.evaluate(() => {
+    return Array.from(document.querySelectorAll('[class*="border-[#F78B83]"], [class*="text-[#C53030]"]')).map(el => el.innerText.trim()).filter(Boolean)
+  })
+  console.log('Vendor Login Error Output:', vendorErrors)
 
   await browser.close()
 }

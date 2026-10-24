@@ -3,11 +3,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Mail, Lock, User, Phone, CheckCircle2, AlertCircle, Sparkles, Heart, ShieldCheck } from 'lucide-react'
-import { supabase } from '@/lib/supabaseClient'
+import { supabase, getSupabaseConfigStatus } from '@/lib/supabaseClient'
 import { customerSignupSchema } from '@/lib/validators'
 import { ROUTES } from '@/constants/routes'
 import toast from 'react-hot-toast'
-import GoGrabLogo from '@/components/common/GoGrabLogo'
+import Logo from '@/components/common/Logo'
 import { BotanicalFlourish, BotanicalCrest } from '@/components/common/BotanicalDecoration'
 import { Button, Input, Checkbox } from '@/components/ui'
 
@@ -31,28 +31,44 @@ export default function CustomerSignup() {
     }
 
     setLoading(true)
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name, phone, role: 'customer' },
-        emailRedirectTo: `${window.location.origin}/customer/login`,
-      },
-    })
-
-    setLoading(false)
-
-    if (error) {
-      if (error.message.includes('already registered')) {
-        setError('email', { message: 'This email is already registered.' })
-      } else {
-        setError('root', { message: error.message })
+    try {
+      const config = getSupabaseConfigStatus()
+      if (!config.valid) {
+        setError('root', { message: config.error })
+        return
       }
-      return
-    }
 
-    setSuccess(true)
-    toast.success('Verification link sent!')
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name, phone, role: 'customer' },
+          emailRedirectTo: `${window.location.origin}/customer/login`,
+        },
+      })
+
+      if (error) {
+        if (error.message.includes('Invalid API key') || error.status === 401) {
+          setError('root', {
+            message:
+              'Invalid Supabase API key: Check VITE_SUPABASE_ANON_KEY in your .env file (Project Settings → API → anon public key).',
+          })
+        } else if (error.message.includes('already registered')) {
+          setError('email', { message: 'This email is already registered. Please sign in instead.' })
+        } else {
+          setError('root', { message: error.message || 'Registration failed. Please try again.' })
+        }
+        return
+      }
+
+      setSuccess(true)
+      toast.success('Verification link sent!')
+    } catch (err) {
+      console.error('Customer signup error:', err)
+      setError('root', { message: err.message || 'Unable to connect to Go Grab authentication server.' })
+    } finally {
+      setLoading(false)
+    }
   }
 
   if (success) {
@@ -94,7 +110,7 @@ export default function CustomerSignup() {
         <BotanicalFlourish position="bottom-left" color="#6B8F71" opacity={0.25} />
 
         <div className="relative z-10">
-          <GoGrabLogo variant="customer" size="lg" light />
+          <Logo variant="full" size="md" onDark={true} alt="Go Grab" />
         </div>
 
         <div className="relative z-10 max-w-md space-y-6">
@@ -155,7 +171,7 @@ export default function CustomerSignup() {
         <div className="w-full max-w-md bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-6 sm:p-10 shadow-soft animate-fade-in relative z-10 space-y-6 my-auto">
           {/* Mobile Logo Header */}
           <div className="lg:hidden flex justify-center pb-2">
-            <GoGrabLogo variant="customer" size="md" />
+            <Logo variant="full" size="md" alt="Go Grab" />
           </div>
 
           <div className="space-y-1">
