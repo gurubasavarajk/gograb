@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  ShoppingCart, Trash2, Heart, ArrowRight, ShieldCheck,
-  Truck, ArrowLeft, Tag, Check, Sparkles
+  ShoppingBag, Trash2, Heart, ArrowRight, ShieldCheck,
+  Truck, ArrowLeft, Tag, Check, Sparkles, MapPin, Calendar, Clock, Lock
 } from 'lucide-react'
 import { useCart } from '@/hooks/useCart'
 import { useWishlist } from '@/hooks/useWishlist'
 import { useAuth } from '@/context/AuthContext'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
-import EmptyState from '@/components/common/EmptyState'
+import {
+  StepperProgress, QuantityStepper, EmptyState, Button
+} from '@/components/ui'
+import ImagePlaceholder from '@/components/common/ImagePlaceholder'
 import { Skeleton } from '@/components/common/Skeleton'
 import toast from 'react-hot-toast'
 
@@ -19,6 +22,9 @@ export default function Cart() {
   const { addToWishlist } = useWishlist()
   const navigate = useNavigate()
 
+  const [deliveryDate, setDeliveryDate] = useState('tomorrow')
+  const [deliverySlot, setDeliverySlot] = useState('standard')
+  const [sellerMessage, setSellerMessage] = useState('')
   const [promoCode, setPromoCode] = useState('')
   const [discount, setDiscount] = useState(0)
 
@@ -28,7 +34,14 @@ export default function Cart() {
       navigate(ROUTES.CUSTOMER_LOGIN, { state: { from: { pathname: ROUTES.CHECKOUT } } })
       return
     }
-    navigate(ROUTES.CHECKOUT)
+    navigate(ROUTES.CHECKOUT, {
+      state: {
+        deliveryDate,
+        deliverySlot,
+        sellerMessage,
+        discount,
+      },
+    })
   }
 
   const handleApplyPromo = (e) => {
@@ -43,7 +56,7 @@ export default function Cart() {
       setDiscount(disc)
       toast.success(`Welcome discount of ${formatPrice(disc)} applied!`)
     } else {
-      toast.error('Invalid promo coupon code')
+      toast.error('Invalid coupon code')
     }
   }
 
@@ -56,7 +69,7 @@ export default function Cart() {
   }
 
   const FREE_SHIPPING_THRESHOLD = 999
-  const shippingFee = totalAmount >= FREE_SHIPPING_THRESHOLD || totalAmount === 0 ? 0 : 79
+  const shippingFee = totalAmount >= FREE_SHIPPING_THRESHOLD || totalAmount === 0 ? 0 : 49
   const finalTotal = Math.max(0, totalAmount + shippingFee - discount)
 
   if (loading) {
@@ -78,11 +91,11 @@ export default function Cart() {
 
   if (!items || items.length === 0) {
     return (
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-16">
         <EmptyState
-          icon={ShoppingCart}
+          icon={ShoppingBag}
           title="Your cart is empty"
-          description="Looks like you haven’t added anything to your cart yet. Explore our wide range of products from verified vendors."
+          description="Looks like you haven’t added anything to your cart yet. Discover authentic creations, sweets, and crafts from local verified vendors."
           actionLabel="Continue Shopping"
           actionLink={ROUTES.CUSTOMER_HOME}
         />
@@ -91,190 +104,280 @@ export default function Cart() {
   }
 
   return (
-    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen pb-16 bg-[#F4F1E8] text-[#1F2A24] font-sans selection:bg-[#6B8F71]/30">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
 
+        {/* ── 1. Stepper Progress (Cart, Delivery, Payment, Confirmation) ── */}
+        <StepperProgress currentStep={0} />
+
         {/* ── Page Header ── */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+        <div className="flex items-center justify-between pb-3 border-b border-[#E2DCCB]">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-              Shopping Cart ({itemCount} {itemCount === 1 ? 'item' : 'items'})
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">
+              Shopping Cart
             </h1>
-            <p className="text-xs text-slate-500">Review items before proceeding to checkout</p>
+            <p className="text-xs text-[#6B7A70] mt-0.5">
+              {itemCount} {itemCount === 1 ? 'item' : 'items'} in your cart
+            </p>
           </div>
+
           <Link
             to={ROUTES.CUSTOMER_HOME}
-            className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
+            className="text-xs font-semibold text-[#254336] hover:text-[#6B8F71] transition-colors flex items-center gap-1.5"
           >
-            <ArrowLeft size={14} /> Continue Shopping
+            <ArrowLeft size={14} />
+            <span>Continue Shopping</span>
           </Link>
         </div>
 
-        {/* ── Two-Column Layout ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        {/* ── Main Cart Grid: Left Items List, Right Delivery Details Panel ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
-          {/* Left Column: Cart Items List (Col 8) */}
-          <div className="lg:col-span-8 space-y-4">
+          {/* Left Column: Cart Items (Col 7) */}
+          <div className="lg:col-span-7 space-y-4">
             {items.map((item) => {
-              const product = item.product || {}
-              const image = Array.isArray(product.images) && product.images.length > 0
+              const product = item.product || item
+              const rawImg = Array.isArray(product.images) && product.images.length > 0
                 ? product.images[0]
-                : product.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=800'
+                : product.image_url
 
               return (
                 <div
-                  key={item.id}
-                  className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row gap-4 shadow-xs"
+                  key={item.id || product.id}
+                  className="p-4 sm:p-5 rounded-2xl bg-[#FAF8F2] border border-[#E2DCCB] shadow-soft flex flex-col sm:flex-row gap-4 items-center sm:items-start justify-between"
                 >
-                  {/* Product Image */}
-                  <Link
-                    to={`/products/${product.id}`}
-                    className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-900/60 shrink-0 self-center sm:self-start border border-slate-100 dark:border-white/5"
-                  >
-                    <img src={image} alt={product.name} className="w-full h-full object-cover" />
-                  </Link>
+                  <div className="flex gap-4 items-center sm:items-start w-full sm:w-auto">
+                    {/* Item Thumbnail */}
+                    <Link
+                      to={`/products/${product.id}`}
+                      className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-[#F4F1E8] border border-[#E2DCCB] shrink-0 block relative"
+                    >
+                      {rawImg ? (
+                        <img
+                          src={rawImg}
+                          alt={product.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <ImagePlaceholder
+                          theme="cream"
+                          aspect="auto"
+                          label={product.name}
+                          className="w-full h-full border-0 rounded-none"
+                        />
+                      )}
+                    </Link>
 
-                  {/* Info & Controls */}
-                  <div className="flex-1 flex flex-col justify-between space-y-3">
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <Link
-                          to={`/products/${product.id}`}
-                          className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white hover:text-emerald-600 line-clamp-2"
-                        >
-                          {product.name}
-                        </Link>
-                        <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-white shrink-0">
-                          {formatPrice((product.price || 0) * item.quantity)}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1">
-                        Seller: {product.vendor?.business_name || 'Verified Marketplace Vendor'}
+                    {/* Item Details */}
+                    <div className="space-y-1 flex-1">
+                      <Link
+                        to={`/products/${product.id}`}
+                        className="text-sm font-semibold font-serif text-[#1F2A24] hover:text-[#254336] transition-colors line-clamp-1"
+                      >
+                        {product.name}
+                      </Link>
+
+                      <p className="text-[11px] text-[#6B7A70]">
+                        Sold by <span className="font-semibold text-[#254336]">{product.vendor?.business_name || 'Neighborhood Store'}</span>
                       </p>
-                      <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
-                        {formatPrice(product.price)} each
+
+                      <p className="font-serif font-bold text-base text-[#254336] pt-1">
+                        {formatPrice(product.price)}
                       </p>
                     </div>
+                  </div>
 
-                    {/* Stepper + Remove + Save for later */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-white/5">
-                      <div className="flex items-center border border-slate-200 dark:border-white/10 rounded-lg overflow-hidden">
-                        <button
-                          onClick={() => updateQuantity(product.id, item.quantity - 1)}
-                          disabled={item.quantity <= 1}
-                          className="w-8 h-8 flex items-center justify-center bg-slate-50 dark:bg-white/5 hover:bg-slate-100 text-slate-700 dark:text-slate-300 font-bold disabled:opacity-40 cursor-pointer text-sm"
-                        >
-                          -
-                        </button>
-                        <span className="w-10 text-center font-bold text-xs text-slate-900 dark:text-white">
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() => updateQuantity(product.id, item.quantity + 1)}
-                          className="w-8 h-8 flex items-center justify-center bg-slate-50 dark:bg-white/5 hover:bg-slate-100 text-slate-700 dark:text-slate-300 font-bold cursor-pointer text-sm"
-                        >
-                          +
-                        </button>
-                      </div>
+                  {/* Quantity Stepper & Delete Actions */}
+                  <div className="flex items-center justify-between sm:flex-col sm:items-end gap-3 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-[#E2DCCB]/60">
+                    <QuantityStepper
+                      value={item.quantity || 1}
+                      onChange={(val) => updateQuantity(product.id, val)}
+                      min={1}
+                      max={product.stock || 99}
+                    />
 
-                      <div className="flex items-center gap-3 text-xs font-medium">
-                        <button
-                          onClick={() => handleSaveForLater(product)}
-                          className="text-slate-600 dark:text-slate-400 hover:text-emerald-600 flex items-center gap-1 cursor-pointer"
-                        >
-                          <Heart size={14} />
-                          <span>Save for Later</span>
-                        </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveForLater(product)}
+                        className="p-1.5 text-xs text-[#6B7A70] hover:text-[#254336] transition-colors flex items-center gap-1 cursor-pointer"
+                        title="Move to wishlist"
+                      >
+                        <Heart size={14} />
+                        <span className="hidden sm:inline">Save</span>
+                      </button>
 
-                        <button
-                          onClick={() => removeFromCart(product.id)}
-                          className="text-rose-600 hover:text-rose-700 flex items-center gap-1 cursor-pointer"
-                        >
-                          <Trash2 size={14} />
-                          <span>Remove</span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(product.id)}
+                        className="p-1.5 text-xs text-[#C53030] hover:text-[#9B2C2C] transition-colors flex items-center gap-1 cursor-pointer"
+                        title="Remove item"
+                      >
+                        <Trash2 size={14} />
+                        <span className="hidden sm:inline">Remove</span>
+                      </button>
                     </div>
                   </div>
                 </div>
               )
             })}
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={clearCart}
+                className="text-xs text-[#6B7A70] hover:text-[#C53030] transition-colors cursor-pointer"
+              >
+                Clear Entire Cart
+              </button>
+            </div>
           </div>
 
-          {/* Right Column: Sticky Price Summary (Col 4) */}
-          <div className="lg:col-span-4">
-            <div className="sticky top-24 bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-5 space-y-4 shadow-sm">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-100 dark:border-white/5">
-                Price Details
-              </h2>
+          {/* Right Column: "Delivery Details" Panel (Col 5) */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 shadow-soft space-y-5">
+              <h3 className="font-serif text-lg font-bold text-[#1F2A24] pb-2 border-b border-[#E2DCCB]">
+                Delivery Details
+              </h3>
 
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Price ({itemCount} {itemCount === 1 ? 'item' : 'items'})</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">{formatPrice(totalAmount)}</span>
+              {/* Deliver-To Address Card with Change Link */}
+              <div className="p-3.5 rounded-2xl bg-white border border-[#E2DCCB] space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#254336]">
+                    <MapPin size={14} />
+                    <span>Deliver to</span>
+                  </div>
+                  <Link
+                    to={ROUTES.SAVED_ADDRESSES}
+                    className="text-[11px] font-bold text-[#254336] hover:underline"
+                  >
+                    Change
+                  </Link>
+                </div>
+                <p className="text-xs font-semibold text-[#1F2A24]">
+                  {user?.user_metadata?.full_name || 'Customer Address'}
+                </p>
+                <p className="text-[11px] text-[#6B7A70] line-clamp-1">
+                  Standard delivery destination configured in your profile
+                </p>
+              </div>
+
+              {/* Delivery Date & Time Selector */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#6B7A70] block">
+                  Delivery Schedule
+                </label>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label className={`p-2.5 rounded-xl border flex items-center gap-2 cursor-pointer transition-colors ${
+                    deliveryDate === 'today' ? 'bg-[#E8E0CC]/50 border-[#254336] font-bold text-[#254336]' : 'bg-white border-[#E2DCCB] text-[#1F2A24]'
+                  }`}>
+                    <input
+                      type="radio"
+                      name="deliveryDate"
+                      value="today"
+                      checked={deliveryDate === 'today'}
+                      onChange={(e) => setDeliveryDate(e.target.value)}
+                      className="accent-[#254336]"
+                    />
+                    <span>Today (Local)</span>
+                  </label>
+
+                  <label className={`p-2.5 rounded-xl border flex items-center gap-2 cursor-pointer transition-colors ${
+                    deliveryDate === 'tomorrow' ? 'bg-[#E8E0CC]/50 border-[#254336] font-bold text-[#254336]' : 'bg-white border-[#E2DCCB] text-[#1F2A24]'
+                  }`}>
+                    <input
+                      type="radio"
+                      name="deliveryDate"
+                      value="tomorrow"
+                      checked={deliveryDate === 'tomorrow'}
+                      onChange={(e) => setDeliveryDate(e.target.value)}
+                      className="accent-[#254336]"
+                    />
+                    <span>Tomorrow</span>
+                  </label>
+                </div>
+
+                <select
+                  value={deliverySlot}
+                  onChange={(e) => setDeliverySlot(e.target.value)}
+                  className="w-full mt-2 py-2 px-3 rounded-xl bg-white border border-[#E2DCCB] text-xs font-medium text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                >
+                  <option value="standard">Standard Slot (10:00 AM - 2:00 PM)</option>
+                  <option value="evening">Evening Slot (4:00 PM - 8:00 PM)</option>
+                  <option value="anytime">Anytime during day</option>
+                </select>
+              </div>
+
+              {/* Optional Message to Seller */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#6B7A70] block">
+                  Message to Seller (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={sellerMessage}
+                  onChange={(e) => setSellerMessage(e.target.value)}
+                  placeholder="e.g. Please pack carefully, extra gift wrapping, ring bell twice..."
+                  className="w-full p-2.5 rounded-xl bg-white border border-[#E2DCCB] text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                />
+              </div>
+
+              {/* Promo Code Form */}
+              <form onSubmit={handleApplyPromo} className="flex gap-2">
+                <input
+                  type="text"
+                  value={promoCode}
+                  onChange={(e) => setPromoCode(e.target.value)}
+                  placeholder="Promo Code (GOGRAB10)"
+                  className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#E2DCCB] text-xs uppercase text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#254336] text-white text-xs font-bold hover:bg-[#1D362B] transition-colors cursor-pointer"
+                >
+                  Apply
+                </button>
+              </form>
+
+              {/* Order Summary */}
+              <div className="pt-3 border-t border-[#E2DCCB] space-y-2 text-xs">
+                <div className="flex justify-between text-[#6B7A70]">
+                  <span>Subtotal</span>
+                  <span className="font-semibold text-[#1F2A24]">{formatPrice(totalAmount)}</span>
+                </div>
+
+                <div className="flex justify-between text-[#6B7A70]">
+                  <span>Delivery Fee</span>
+                  <span>{shippingFee === 0 ? <span className="text-[#254336] font-bold">FREE</span> : formatPrice(shippingFee)}</span>
                 </div>
 
                 {discount > 0 && (
-                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                  <div className="flex justify-between text-[#254336] font-semibold">
                     <span>Discount</span>
-                    <span>- {formatPrice(discount)}</span>
+                    <span>-{formatPrice(discount)}</span>
                   </div>
                 )}
 
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Delivery Charges</span>
-                  <span>
-                    {shippingFee === 0 ? (
-                      <span className="text-emerald-600 font-bold uppercase">Free</span>
-                    ) : (
-                      formatPrice(shippingFee)
-                    )}
-                  </span>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex justify-between text-base font-bold text-slate-900 dark:text-white">
+                <div className="flex justify-between items-baseline pt-2 border-t border-[#E2DCCB] text-sm sm:text-base font-bold text-[#1F2A24]">
                   <span>Total Amount</span>
-                  <span>{formatPrice(finalTotal)}</span>
+                  <span className="font-serif text-lg sm:text-xl text-[#254336]">{formatPrice(finalTotal)}</span>
                 </div>
-
-                {discount > 0 && (
-                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg text-center">
-                    You will save {formatPrice(discount)} on this order!
-                  </p>
-                )}
               </div>
 
-              {/* Promo Coupon Form */}
-              <form onSubmit={handleApplyPromo} className="pt-2">
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={promoCode}
-                    onChange={(e) => setPromoCode(e.target.value)}
-                    placeholder="Enter Coupon (e.g. GOGRAB10)"
-                    className="flex-1 py-1.5 px-3 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white bg-slate-50 dark:bg-white/5 uppercase placeholder:normal-case focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Apply
-                  </button>
-                </div>
-              </form>
-
-              {/* Checkout CTA */}
+              {/* Full-Width Forest Green Checkout Button */}
               <button
+                type="button"
                 onClick={handleProceedCheckout}
-                className="w-full py-3.5 px-4 rounded-xl bg-[#254336] hover:bg-[#1e362c] active:bg-[#15251e] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg cursor-pointer"
+                className="w-full py-3.5 px-6 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-bold text-xs sm:text-sm transition-all shadow-soft hover:shadow-lift flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>Proceed to Checkout</span>
                 <ArrowRight size={16} />
               </button>
 
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 pt-1">
-                <ShieldCheck size={14} className="text-emerald-600" />
-                <span>Safe and Secure Payments via Cashfree</span>
+              {/* Small "Secure and encrypted" Note */}
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#6B7A70]">
+                <Lock size={12} className="text-[#6B8F71]" />
+                <span>Secure and encrypted Cashfree checkout</span>
               </div>
             </div>
           </div>

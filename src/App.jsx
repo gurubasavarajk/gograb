@@ -247,12 +247,16 @@ export default function App() {
             {/* ── 404 ── */}
             <Route path="*" element={
               <PublicLayout>
-                <div className="min-h-screen flex items-center justify-center pt-16">
-                  <div className="text-center space-y-4">
-                    <div className="text-8xl">404</div>
-                    <h1 className="font-display text-3xl font-bold">Page Not Found</h1>
-                    <p className="text-slate-400">The page you're looking for doesn't exist.</p>
-                    <a href="/" className="btn btn-primary inline-flex mt-4">Go Home</a>
+                <div className="min-h-[70vh] flex items-center justify-center py-16 px-4 bg-[#F4F1E8]">
+                  <div className="max-w-md w-full text-center space-y-4 bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-8 sm:p-12 shadow-soft">
+                    <span className="font-serif text-7xl font-bold text-[#254336]">404</span>
+                    <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">Page Not Found</h1>
+                    <p className="text-xs sm:text-sm text-[#6B7A70]">The local market aisle or page you're searching for does not exist.</p>
+                    <div className="pt-2">
+                      <Link to="/customer" className="inline-flex px-6 py-3 rounded-xl bg-[#254336] text-white text-xs font-bold hover:bg-[#1D362B] transition-colors shadow-xs">
+                        Browse Marketplace
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </PublicLayout>

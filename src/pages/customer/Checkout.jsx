@@ -1,25 +1,28 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import {
   ShieldCheck, MapPin, CreditCard, QrCode, CheckCircle2,
   Lock, Truck, ArrowLeft, Building2, Smartphone, Banknote,
-  Check, ChevronRight, User, ShoppingBag
+  Check, ChevronRight, User, ShoppingBag, Store, Calendar, Sparkles, ArrowRight
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useCart } from '@/hooks/useCart'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
 import { supabase } from '@/lib/supabaseClient'
-import EmptyState from '@/components/common/EmptyState'
+import { StepperProgress, EmptyState } from '@/components/ui'
+import BotanicalFlourish, { BotanicalCrest } from '@/components/common/BotanicalDecoration'
+import ImagePlaceholder from '@/components/common/ImagePlaceholder'
 import toast from 'react-hot-toast'
 
 export default function Checkout() {
   const { user, profile } = useAuth()
   const { items, totalAmount, clearCart, loading } = useCart()
   const navigate = useNavigate()
+  const location = useLocation()
 
-  // 4 Steps: 1: 'login', 2: 'address', 3: 'summary', 4: 'payment'
-  const [currentStep, setCurrentStep] = useState(user ? 2 : 1)
+  // 4 Stepper Steps: 0: Cart, 1: Delivery, 2: Payment, 3: Confirmation
+  const [currentStep, setCurrentStep] = useState(1) // Starts on Delivery step
 
   // Delivery Address form state
   const [address, setAddress] = useState({
@@ -31,70 +34,31 @@ export default function Checkout() {
     state: 'Karnataka',
   })
 
-  const [paymentCategory, setPaymentCategory] = useState('upi') // 'upi' | 'cards' | 'netbanking' | 'wallets' | 'emi' | 'cod'
-  const [selectedUpiApp, setSelectedUpiApp] = useState('gpay')
+  const [paymentCategory, setPaymentCategory] = useState('upi') // 'upi' | 'cards' | 'netbanking' | 'wallets' | 'cod'
+  const [selectedUpiApp, setSelectedUpiApp] = useState('Google Pay')
   const [isProcessing, setIsProcessing] = useState(false)
-  const [couponCode, setCouponCode] = useState('')
-  const [appliedCoupon, setAppliedCoupon] = useState(null)
-  const [discountAmount, setDiscountAmount] = useState(0)
+  const [placedOrderId, setPlacedOrderId] = useState(null)
 
   const [fulfillmentType, setFulfillmentType] = useState('delivery') // 'delivery' | 'pickup'
-  const [deliverySlot, setDeliverySlot] = useState('Today, 4:00 PM - 7:00 PM')
-  const [giftMessage, setGiftMessage] = useState('')
+  const [deliverySlot, setDeliverySlot] = useState(location.state?.deliverySlot || 'Standard Slot (10:00 AM - 2:00 PM)')
+  const [giftMessage, setGiftMessage] = useState(location.state?.sellerMessage || '')
+  const [discountAmount, setDiscountAmount] = useState(location.state?.discount || 0)
 
   const cartItems = items || []
   const subtotal = totalAmount || 0
   const deliveryFee = fulfillmentType === 'pickup' ? 0 : (subtotal >= 999 || subtotal === 0 ? 0 : 49)
   const grandTotal = Math.max(0, subtotal + deliveryFee - discountAmount)
-  const pointsEarned = Math.floor(grandTotal / 100)
-
-  const handleApplyCoupon = async (e) => {
-    e.preventDefault()
-    if (!couponCode.trim()) return
-
-    const code = couponCode.trim().toUpperCase()
-    // Check supabase coupons table or fallback
-    try {
-      if (import.meta.env.VITE_SUPABASE_URL && !import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
-        const { data } = await supabase
-          .from('coupons')
-          .select('*')
-          .eq('code', code)
-          .eq('is_active', true)
-          .single()
-
-        if (data) {
-          const discount = data.discount_type === 'percentage'
-            ? Math.round((subtotal * data.discount_value) / 100)
-            : data.discount_value
-          setDiscountAmount(discount)
-          setAppliedCoupon({ code, discount })
-          toast.success(`Coupon ${code} applied! Saved ₹${discount}`)
-          return
-        }
-      }
-    } catch {}
-
-    // Sandbox fallback standard coupons
-    if (code === 'WELCOME10' || code === 'SAVE10' || code === 'HACKATHON') {
-      const discount = Math.round(subtotal * 0.1)
-      setDiscountAmount(discount)
-      setAppliedCoupon({ code, discount })
-      toast.success(`Coupon ${code} applied! 10% discount (-₹${discount})`)
-    } else {
-      toast.error('Invalid or expired coupon code.')
-    }
-  }
 
   const handlePlaceOrder = async () => {
     setIsProcessing(true)
     toast.loading('Contacting Cashfree Secure Gateway & Verifying Signature...', { id: 'order-toast' })
 
+    const generatedOrderId = `ORD-${Date.now().toString().slice(-6)}`
+
     try {
-      // 1. Invoke Supabase Edge Function create-cashfree-order if available
       if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY) {
         try {
-          const { data, error } = await supabase.functions.invoke('create-cashfree-order', {
+          const { data } = await supabase.functions.invoke('create-cashfree-order', {
             body: {
               items: cartItems.map((it) => ({
                 product_id: it.product_id || it.id,
@@ -105,18 +69,17 @@ export default function Checkout() {
               idempotency_key: crypto.randomUUID(),
             },
           })
-          if (!error && data?.payment_session_id) {
+          if (data?.payment_session_id) {
             console.log('Cashfree order created via Edge Function:', data)
           }
-        } catch (edgeErr) {
-          console.warn('Edge function fallback to sandbox simulation:', edgeErr)
+        } catch {
+          // ignore
         }
       }
     } catch {
       // ignore
     }
 
-    // 2. Complete payment verification in sandbox flow
     setTimeout(async () => {
       toast.dismiss('order-toast')
       toast.success('Order placed successfully! Verified by Cashfree Gateway.', { duration: 4000 })
@@ -125,426 +88,323 @@ export default function Checkout() {
       } catch {
         // ignore
       }
+      setPlacedOrderId(generatedOrderId)
       setIsProcessing(false)
-      navigate(ROUTES.ORDER_HISTORY)
+      setCurrentStep(3) // Advance to Confirmation Step
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     }, 1200)
   }
 
-  if (!loading && cartItems.length === 0) {
+  if (!loading && cartItems.length === 0 && currentStep !== 3) {
     return (
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-16">
         <EmptyState
           icon={ShoppingBag}
           title="Your cart is empty"
-          description="You cannot checkout without items in your cart. Discover products from verified vendors to get started."
-          actionLabel="Return to Shop"
+          description="You cannot checkout without items in your cart. Discover products from verified neighborhood sellers to get started."
+          actionLabel="Return to Marketplace"
           actionLink={ROUTES.CUSTOMER_HOME}
         />
       </div>
     )
   }
 
+  // ── 4. Confirmation Step (Success State with Leaf Art) ──
+  if (currentStep === 3) {
+    return (
+      <div className="min-h-screen pb-16 bg-[#F4F1E8] text-[#1F2A24] font-sans selection:bg-[#6B8F71]/30">
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-6 space-y-8">
+          <StepperProgress currentStep={3} />
+
+          <div className="relative rounded-3xl bg-[#FAF8F2] border border-[#E2DCCB] p-8 sm:p-12 shadow-soft text-center overflow-hidden space-y-6">
+            <BotanicalFlourish position="top-right" opacity={0.3} />
+            <BotanicalFlourish position="bottom-left" opacity={0.25} />
+
+            <div className="w-16 h-16 rounded-full bg-[#254336] text-white flex items-center justify-center mx-auto shadow-sm">
+              <Check size={32} className="stroke-[3]" />
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#6B8F71]">
+                Payment Verified • Cashfree Gateway
+              </span>
+              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#1F2A24]">
+                Order Confirmed!
+              </h1>
+              <p className="text-xs sm:text-sm text-[#6B7A70] max-w-md mx-auto">
+                Thank you for supporting independent neighborhood businesses. Your order <span className="font-bold text-[#1F2A24]">#{placedOrderId || 'ORD-89214'}</span> has been received and sent to the seller.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#E8E0CC]/40 border border-[#E2DCCB] text-xs text-left space-y-2 max-w-md mx-auto">
+              <div className="flex justify-between">
+                <span className="text-[#6B7A70]">Payment Method:</span>
+                <span className="font-bold capitalize text-[#1F2A24]">{paymentCategory === 'upi' ? `UPI (${selectedUpiApp})` : paymentCategory}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6B7A70]">Total Paid:</span>
+                <span className="font-serif font-bold text-sm text-[#254336]">{formatPrice(grandTotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6B7A70]">Fulfilment:</span>
+                <span className="font-semibold text-[#1F2A24]">{fulfillmentType === 'pickup' ? 'Countertop Pickup' : 'Standard Delivery'}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+              <Link
+                to={ROUTES.ORDER_HISTORY}
+                className="py-3 px-6 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-bold text-xs shadow-xs transition-colors"
+              >
+                Track Your Order
+              </Link>
+              <Link
+                to={ROUTES.CUSTOMER_HOME}
+                className="py-3 px-6 rounded-xl border border-[#254336] text-[#254336] hover:bg-[#E8E0CC]/50 font-bold text-xs transition-colors"
+              >
+                Continue Shopping
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen pb-16 bg-[#F4F1E8] text-[#1F2A24] font-sans selection:bg-[#6B8F71]/30">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
 
-        {/* ── Page Header ── */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+        {/* ── Stepper: Cart (0), Delivery (1), Payment (2), Confirmation (3) ── */}
+        <StepperProgress currentStep={currentStep} onStepClick={(s) => s <= 2 && setCurrentStep(s)} />
+
+        {/* ── Header ── */}
+        <div className="flex items-center justify-between pb-3 border-b border-[#E2DCCB]">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">
               Secure Checkout
             </h1>
-            <p className="text-xs text-slate-500">Complete your order with 100% purchase protection</p>
+            <p className="text-xs text-[#6B7A70] mt-0.5">
+              100% Buyer Protection backed by Cashfree Payments
+            </p>
           </div>
           <Link
             to={ROUTES.CART}
-            className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
+            className="text-xs font-semibold text-[#254336] hover:text-[#6B8F71] transition-colors flex items-center gap-1.5"
           >
-            <ArrowLeft size={14} /> Back to Cart
+            <ArrowLeft size={14} />
+            <span>Return to Cart</span>
           </Link>
         </div>
 
-        {/* ── Main 2-Column Grid ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        {/* ── Main Layout: Left Steps, Right Order Summary ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
-          {/* Left: 4 Stepper Sections (Col 8) */}
-          <div className="lg:col-span-8 space-y-4">
+          {/* Left Column: Delivery & Payment Steps (Col 7) */}
+          <div className="lg:col-span-7 space-y-6">
 
-            {/* Step 1: Login / Account */}
-            <div className={`bg-white dark:bg-[#141724] border rounded-2xl overflow-hidden shadow-xs transition-all ${
-              currentStep === 1 ? 'border-emerald-600 ring-2 ring-emerald-500/20' : 'border-slate-200 dark:border-white/10'
+            {/* ── Step 1: Delivery Details ── */}
+            <div className={`p-6 rounded-3xl bg-[#FAF8F2] border transition-all shadow-soft space-y-5 ${
+              currentStep === 1 ? 'border-[#254336] ring-2 ring-[#6B8F71]/20' : 'border-[#E2DCCB]'
             }`}>
-              <div className="p-4 sm:p-5 flex items-center justify-between border-b border-slate-100 dark:border-white/5">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E2DCCB]">
                 <div className="flex items-center gap-3">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${
-                    user ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
+                    currentStep > 1 ? 'bg-[#254336] text-white' : 'bg-[#254336] text-white'
                   }`}>
-                    {user ? <Check size={16} /> : '1'}
+                    {currentStep > 1 ? <Check size={16} /> : '1'}
                   </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                      1. Login / Account
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      {user ? `Logged in as ${profile?.full_name || user.email}` : 'Please authenticate to complete order'}
-                    </p>
-                  </div>
+                  <h2 className="font-serif text-base sm:text-lg font-bold text-[#1F2A24]">
+                    Delivery & Fulfilment
+                  </h2>
                 </div>
-
-                {user && currentStep !== 1 && (
+                {currentStep > 1 && (
                   <button
+                    type="button"
                     onClick={() => setCurrentStep(1)}
-                    className="text-xs font-semibold text-emerald-600 hover:underline"
+                    className="text-xs font-bold text-[#254336] hover:underline"
                   >
-                    Change
+                    Edit
                   </button>
                 )}
               </div>
 
               {currentStep === 1 && (
-                <div className="p-5 space-y-3">
-                  {user ? (
-                    <div className="flex items-center justify-between bg-slate-50 dark:bg-white/5 p-4 rounded-xl">
+                <div className="space-y-4">
+                  {/* Fulfilment Choice */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div
+                      onClick={() => setFulfillmentType('delivery')}
+                      className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
+                        fulfillmentType === 'delivery'
+                          ? 'border-[#254336] bg-[#E8E0CC]/40'
+                          : 'border-[#E2DCCB] bg-white hover:border-[#6B8F71]'
+                      }`}
+                    >
+                      <Truck className={`w-5 h-5 mt-0.5 ${fulfillmentType === 'delivery' ? 'text-[#254336]' : 'text-[#6B7A70]'}`} />
                       <div>
-                        <p className="text-sm font-bold text-slate-900 dark:text-white">{profile?.full_name || 'Customer'}</p>
-                        <p className="text-xs text-slate-500">{user.email}</p>
+                        <p className="text-xs font-bold text-[#1F2A24]">Doorstep Delivery</p>
+                        <p className="text-[11px] text-[#6B7A70]">Delivered to your home or office</p>
                       </div>
-                      <button
-                        onClick={() => setCurrentStep(2)}
-                        className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold text-xs"
-                      >
-                        Continue to Delivery
-                      </button>
                     </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <p className="text-xs text-slate-600 dark:text-slate-400">
-                        Sign in to track orders, manage addresses, and use quick checkout.
-                      </p>
-                      <Link
-                        to={ROUTES.CUSTOMER_LOGIN}
-                        className="inline-block px-5 py-2.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
-                      >
-                        Sign In / Register
-                      </Link>
+
+                    <div
+                      onClick={() => setFulfillmentType('pickup')}
+                      className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
+                        fulfillmentType === 'pickup'
+                          ? 'border-[#254336] bg-[#E8E0CC]/40'
+                          : 'border-[#E2DCCB] bg-white hover:border-[#6B8F71]'
+                      }`}
+                    >
+                      <Store className={`w-5 h-5 mt-0.5 ${fulfillmentType === 'pickup' ? 'text-[#254336]' : 'text-[#6B7A70]'}`} />
+                      <div>
+                        <p className="text-xs font-bold text-[#1F2A24] flex items-center gap-1">
+                          <span>In-Store Pickup</span>
+                          <span className="text-[10px] bg-[#254336] text-white px-1.5 py-0.2 rounded-full font-bold">FREE</span>
+                        </p>
+                        <p className="text-[11px] text-[#6B7A70]">Collect at local store counter</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Address Fields */}
+                  {fulfillmentType === 'delivery' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2">
+                      <div>
+                        <label className="font-bold text-[#1F2A24] block mb-1">Recipient Name</label>
+                        <input
+                          type="text"
+                          value={address.name}
+                          onChange={(e) => setAddress({ ...address, name: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-[#1F2A24] block mb-1">Mobile Number</label>
+                        <input
+                          type="text"
+                          value={address.phone}
+                          onChange={(e) => setAddress({ ...address, phone: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="font-bold text-[#1F2A24] block mb-1">Delivery Address</label>
+                        <input
+                          type="text"
+                          value={address.addressLine}
+                          onChange={(e) => setAddress({ ...address, addressLine: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-[#1F2A24] block mb-1">City</label>
+                        <input
+                          type="text"
+                          value={address.city}
+                          onChange={(e) => setAddress({ ...address, city: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-[#1F2A24] block mb-1">PIN Code</label>
+                        <input
+                          type="text"
+                          value={address.pincode}
+                          onChange={(e) => setAddress({ ...address, pincode: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+                        />
+                      </div>
                     </div>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep(2)}
+                    className="mt-2 py-3 px-6 rounded-xl bg-[#254336] text-white text-xs font-bold hover:bg-[#1D362B] transition-colors cursor-pointer flex items-center gap-2"
+                  >
+                    <span>Proceed to Payment</span>
+                    <ArrowRight size={14} />
+                  </button>
                 </div>
               )}
             </div>
 
-            {/* Step 2: Delivery Address */}
-            <div className={`bg-white dark:bg-[#141724] border rounded-2xl overflow-hidden shadow-xs transition-all ${
-              currentStep === 2 ? 'border-emerald-600 ring-2 ring-emerald-500/20' : 'border-slate-200 dark:border-white/10'
+            {/* ── Step 2: Payment Step (Cashfree Selectable Cards) ── */}
+            <div className={`p-6 rounded-3xl bg-[#FAF8F2] border transition-all shadow-soft space-y-5 ${
+              currentStep === 2 ? 'border-[#254336] ring-2 ring-[#6B8F71]/20' : 'border-[#E2DCCB]'
             }`}>
-              <div className="p-4 sm:p-5 flex items-center justify-between border-b border-slate-100 dark:border-white/5">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E2DCCB]">
                 <div className="flex items-center gap-3">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${
-                    currentStep > 2 ? 'bg-emerald-600 text-white' : currentStep === 2 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
+                    currentStep === 2 ? 'bg-[#254336] text-white' : 'bg-[#E8E0CC] text-[#254336]'
                   }`}>
-                    {currentStep > 2 ? <Check size={16} /> : '2'}
+                    2
                   </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                      2. Delivery Address
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      {address.addressLine ? `${address.name}, ${address.addressLine}, ${address.city} - ${address.pincode}` : 'Select or enter recipient destination'}
-                    </p>
-                  </div>
+                  <h2 className="font-serif text-base sm:text-lg font-bold text-[#1F2A24]">
+                    Payment Method
+                  </h2>
                 </div>
-
-                {currentStep > 2 && (
-                  <button
-                    onClick={() => setCurrentStep(2)}
-                    className="text-xs font-semibold text-emerald-600 hover:underline"
-                  >
-                    Change
-                  </button>
-                )}
+                <div className="flex items-center gap-1 text-[11px] font-bold text-[#6B8F71]">
+                  <Lock size={12} />
+                  <span>Cashfree Secured</span>
+                </div>
               </div>
 
               {currentStep === 2 && (
-                <div className="p-5 space-y-4">
-                  {/* Fulfillment Type Selector (matches customer-design.png) */}
-                  <div>
-                    <label className="font-semibold text-xs text-[#18241E] block mb-2">
-                      Choose Fulfillment Method
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div
-                        onClick={() => setFulfillmentType('delivery')}
-                        className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
-                          fulfillmentType === 'delivery'
-                            ? 'border-[#254336] bg-[#E8ECE7]'
-                            : 'border-[#E2E5DF] bg-white hover:border-[#254336]/40'
-                        }`}
-                      >
-                        <Truck className={`w-5 h-5 mt-0.5 ${fulfillmentType === 'delivery' ? 'text-[#254336]' : 'text-[#5E6E65]'}`} />
-                        <div>
-                          <p className="text-xs font-bold text-[#18241E]">Deliver to my address</p>
-                          <p className="text-[11px] text-[#5E6E65]">Delivered by local courier</p>
-                        </div>
-                      </div>
-
-                      <div
-                        onClick={() => setFulfillmentType('pickup')}
-                        className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
-                          fulfillmentType === 'pickup'
-                            ? 'border-[#254336] bg-[#E8ECE7]'
-                            : 'border-[#E2E5DF] bg-white hover:border-[#254336]/40'
-                        }`}
-                      >
-                        <Store className={`w-5 h-5 mt-0.5 ${fulfillmentType === 'pickup' ? 'text-[#254336]' : 'text-[#5E6E65]'}`} />
-                        <div>
-                          <p className="text-xs font-bold text-[#18241E] flex items-center gap-1">
-                            In-Store Pickup <span className="text-[10px] bg-[#254336] text-white px-1.5 py-0.2 rounded-full">FREE</span>
-                          </p>
-                          <p className="text-[11px] text-[#5E6E65]">Pickup available today (Ready in 30m)</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {fulfillmentType === 'delivery' ? (
-                    <>
-                      {/* Delivery Date & Time Slot (matches customer-design.png) */}
-                      <div>
-                        <label className="font-semibold text-xs text-[#18241E] block mb-1">
-                          Delivery Date & Time Slot
-                        </label>
-                        <select
-                          value={deliverySlot}
-                          onChange={(e) => setDeliverySlot(e.target.value)}
-                          className="w-full py-2 px-3 rounded-lg border border-[#E2E5DF] bg-[#F5F6F2] text-xs text-[#18241E] outline-none"
-                        >
-                          <option value="Today, 4:00 PM - 7:00 PM">Today, 4:00 PM - 7:00 PM (Same-Day Delivery)</option>
-                          <option value="Tomorrow, 10:00 AM - 1:00 PM">Tomorrow, 10:00 AM - 1:00 PM (Morning Slot)</option>
-                          <option value="Tomorrow, 4:00 PM - 7:00 PM">Tomorrow, 4:00 PM - 7:00 PM (Evening Slot)</option>
-                        </select>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Full Name</label>
-                      <input
-                        type="text"
-                        value={address.name}
-                        onChange={(e) => setAddress({ ...address, name: e.target.value })}
-                        placeholder="Recipient Name"
-                        className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Phone Number</label>
-                      <input
-                        type="text"
-                        value={address.phone}
-                        onChange={(e) => setAddress({ ...address, phone: e.target.value })}
-                        placeholder="10-digit mobile number"
-                        className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Street Address</label>
-                      <input
-                        type="text"
-                        value={address.addressLine}
-                        onChange={(e) => setAddress({ ...address, addressLine: e.target.value })}
-                        placeholder="House / Flat No., Building, Street"
-                        className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">City</label>
-                      <input
-                        type="text"
-                        value={address.city}
-                        onChange={(e) => setAddress({ ...address, city: e.target.value })}
-                        className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">PIN Code</label>
-                      <input
-                        type="text"
-                        value={address.pincode}
-                        onChange={(e) => setAddress({ ...address, pincode: e.target.value })}
-                        className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
-                </>
-                  ) : (
-                    /* In-Store Pickup Details */
-                    <div className="bg-[#E8ECE7] border border-[#CBD8CD] rounded-2xl p-4 space-y-2.5">
-                      <div className="flex items-center gap-2 text-[#254336] font-bold text-xs">
-                        <Store className="w-4 h-4" />
-                        <span>Neighborhood Store Counter Collection</span>
-                      </div>
-                      <p className="text-xs text-[#18241E]">
-                        Collect directly from the local shop counter today. Your items will be freshly prepared and held under your name.
-                      </p>
-                      <div className="text-[11px] text-[#5E6E65] space-y-1 pt-1 border-t border-[#CBD8CD]">
-                        <p>📍 Shop Address: <strong>Devaraja Market, Main Artisan Lane</strong></p>
-                        <p>⏱️ Estimated Prep Time: <strong>Ready in 30 mins</strong></p>
-                        <p>💬 You will receive an SMS/WhatsApp notification with your pickup code.</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Add a message / instructions (matches customer-design.png) */}
-                  <div>
-                    <label className="font-semibold text-xs text-[#18241E] block mb-1">
-                      Add a message / special instructions (optional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={giftMessage}
-                      onChange={(e) => setGiftMessage(e.target.value)}
-                      placeholder="e.g. Special occasion, gift wrap request, doorstep instructions..."
-                      className="w-full py-2 px-3 rounded-lg border border-[#E2E5DF] bg-[#F5F6F2] text-xs text-[#18241E] outline-none"
-                    />
-                  </div>
-
-                  <button
-                    onClick={() => setCurrentStep(3)}
-                    className="btn-primary py-2.5 px-6 text-xs font-bold"
-                  >
-                    {fulfillmentType === 'pickup' ? 'Confirm Store Pickup & Continue' : 'Deliver Here & Continue'}
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Step 3: Order Summary */}
-            <div className={`bg-white dark:bg-[#141724] border rounded-2xl overflow-hidden shadow-xs transition-all ${
-              currentStep === 3 ? 'border-emerald-600 ring-2 ring-emerald-500/20' : 'border-slate-200 dark:border-white/10'
-            }`}>
-              <div className="p-4 sm:p-5 flex items-center justify-between border-b border-slate-100 dark:border-white/5">
-                <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${
-                    currentStep > 3 ? 'bg-emerald-600 text-white' : currentStep === 3 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}>
-                    {currentStep > 3 ? <Check size={16} /> : '3'}
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                      3. Order Summary
-                    </h2>
-                    <p className="text-xs text-slate-500">{cartItems.length} items from verified sellers</p>
-                  </div>
-                </div>
-
-                {currentStep > 3 && (
-                  <button
-                    onClick={() => setCurrentStep(3)}
-                    className="text-xs font-semibold text-emerald-600 hover:underline"
-                  >
-                    Change
-                  </button>
-                )}
-              </div>
-
-              {currentStep === 3 && (
-                <div className="p-5 space-y-4">
-                  <div className="space-y-3">
-                    {cartItems.map((it) => (
-                      <div key={it.id} className="flex items-center justify-between text-xs py-2 border-b border-slate-100 dark:border-white/5">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={it.product?.images?.[0] || it.product?.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=800'}
-                            alt=""
-                            className="w-12 h-12 rounded-lg object-cover bg-slate-100"
-                          />
-                          <div>
-                            <p className="font-semibold text-slate-900 dark:text-white line-clamp-1">{it.product?.name}</p>
-                            <p className="text-slate-400">Qty: {it.quantity}</p>
-                          </div>
-                        </div>
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {formatPrice((it.product?.price || 0) * it.quantity)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <button
-                    onClick={() => setCurrentStep(4)}
-                    className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs"
-                  >
-                    Continue to Payment
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Step 4: Payment Options (UPI, Cards, Net Banking, Wallets, EMI, COD) */}
-            <div className={`bg-white dark:bg-[#141724] border rounded-2xl overflow-hidden shadow-xs transition-all ${
-              currentStep === 4 ? 'border-emerald-600 ring-2 ring-emerald-500/20' : 'border-slate-200 dark:border-white/10'
-            }`}>
-              <div className="p-4 sm:p-5 flex items-center justify-between border-b border-slate-100 dark:border-white/5">
-                <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${
-                    currentStep === 4 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}>
-                    4
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                      4. Payment Method
-                    </h2>
-                    <p className="text-xs text-slate-500">Secured with Cashfree Payment Gateway</p>
-                  </div>
-                </div>
-              </div>
-
-              {currentStep === 4 && (
-                <div className="p-5 space-y-4">
-                  {/* Payment Category Selector */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div className="space-y-4">
+                  {/* Selectable Payment Method Cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {[
-                      { id: 'upi', label: 'UPI / QR', icon: QrCode },
-                      { id: 'cards', label: 'Credit / Debit Card', icon: CreditCard },
-                      { id: 'netbanking', label: 'Net Banking', icon: Building2 },
-                      { id: 'wallets', label: 'Wallets', icon: Smartphone },
-                      { id: 'emi', label: 'EMI / Pay Later', icon: ShieldCheck },
-                      { id: 'cod', label: 'Cash on Delivery', icon: Banknote },
+                      { id: 'upi', label: 'UPI Apps', desc: 'GPay, PhonePe, Paytm', icon: QrCode },
+                      { id: 'cards', label: 'Cards', desc: 'Credit & Debit Cards', icon: CreditCard },
+                      { id: 'netbanking', label: 'Net Banking', desc: '50+ Indian Banks', icon: Building2 },
+                      { id: 'wallets', label: 'Wallets', desc: 'Paytm, Mobikwik', icon: Smartphone },
+                      { id: 'cod', label: 'Cash on Delivery', desc: 'Pay on arrival', icon: Banknote },
                     ].map((opt) => {
                       const Icon = opt.icon
                       const isSel = paymentCategory === opt.id
                       return (
-                        <button
+                        <div
                           key={opt.id}
-                          type="button"
                           onClick={() => setPaymentCategory(opt.id)}
-                          className={`flex items-center gap-2 p-3 rounded-xl border text-xs font-semibold text-left transition-all cursor-pointer ${
+                          className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
                             isSel
-                              ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 shadow-2xs'
-                              : 'border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300'
+                              ? 'border-[#254336] bg-[#E8E0CC]/40 shadow-xs'
+                              : 'border-[#E2DCCB] bg-white hover:border-[#6B8F71]'
                           }`}
                         >
-                          <Icon size={16} className={isSel ? 'text-emerald-600' : 'text-slate-400'} />
-                          <span>{opt.label}</span>
-                        </button>
+                          <div className="flex items-center justify-between mb-2">
+                            <Icon size={18} className={isSel ? 'text-[#254336]' : 'text-[#6B7A70]'} />
+                            <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                              isSel ? 'border-[#254336] bg-[#254336]' : 'border-[#E2DCCB]'
+                            }`}>
+                              {isSel && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                            </div>
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold text-[#1F2A24]">{opt.label}</p>
+                            <p className="text-[10px] text-[#6B7A70]">{opt.desc}</p>
+                          </div>
+                        </div>
                       )
                     })}
                   </div>
 
-                  {/* Sub-options for UPI */}
+                  {/* UPI Sub-Options */}
                   {paymentCategory === 'upi' && (
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Select your preferred UPI App:</p>
+                    <div className="p-4 rounded-2xl bg-white border border-[#E2DCCB] space-y-2.5">
+                      <p className="text-xs font-bold text-[#1F2A24]">Select UPI Application:</p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {['Google Pay', 'PhonePe', 'Paytm UPI', 'BHIM / Any UPI'].map((app) => (
+                        {['Google Pay', 'PhonePe', 'Paytm', 'BHIM UPI'].map((app) => (
                           <button
                             key={app}
                             type="button"
                             onClick={() => setSelectedUpiApp(app)}
-                            className={`p-2.5 rounded-lg border text-xs font-medium text-center transition-all ${
+                            className={`p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                               selectedUpiApp === app
-                                ? 'border-emerald-600 bg-white dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-bold'
-                                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5'
+                                ? 'bg-[#254336] text-white border-[#254336]'
+                                : 'bg-[#FAF8F2] border-[#E2DCCB] text-[#1F2A24] hover:bg-[#E8E0CC]/40'
                             }`}
                           >
                             {app}
@@ -554,67 +414,17 @@ export default function Checkout() {
                     </div>
                   )}
 
-                  {/* Sub-options for Cards */}
-                  {paymentCategory === 'cards' && (
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-3">
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Enter Card Information:</p>
-                      <div className="space-y-2 text-xs">
-                        <input
-                          type="text"
-                          placeholder="Card Number (Visa / Mastercard / RuPay)"
-                          className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5"
-                        />
-                        <div className="grid grid-cols-2 gap-2">
-                          <input
-                            type="text"
-                            placeholder="MM / YY"
-                            className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5"
-                          />
-                          <input
-                            type="password"
-                            maxLength={4}
-                            placeholder="CVV"
-                            className="w-full py-2 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Net Banking */}
-                  {paymentCategory === 'netbanking' && (
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2">
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Popular Banks:</p>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                        {['HDFC Bank', 'State Bank of India', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra', 'Punjab National Bank'].map((bank) => (
-                          <div key={bank} className="p-2 border border-slate-200 dark:border-white/10 rounded-lg bg-white dark:bg-white/5 text-center font-medium">
-                            {bank}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* COD info */}
-                  {paymentCategory === 'cod' && (
-                    <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300">
-                      Cash on Delivery is available. Please keep exact cash ready at the time of delivery.
-                    </div>
-                  )}
-
-                  {/* Complete Order Button */}
-                  <div className="pt-2">
+                  {/* Place Order CTA */}
+                  <div className="pt-3 border-t border-[#E2DCCB]">
                     <button
+                      type="button"
                       onClick={handlePlaceOrder}
                       disabled={isProcessing}
-                      className="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer disabled:opacity-50"
+                      className="w-full py-4 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-bold text-sm shadow-soft hover:shadow-lift transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-stone-300"
                     >
                       <Lock size={16} />
-                      <span>{isProcessing ? 'Processing Payment...' : `Pay ${formatPrice(grandTotal)} via Cashfree`}</span>
+                      <span>{isProcessing ? 'Verifying Gateway Signature...' : `Pay ${formatPrice(grandTotal)} & Confirm Order`}</span>
                     </button>
-                    <p className="text-[11px] text-center text-slate-400 mt-2">
-                      By placing order, you agree to GoGrab Terms of Use and Privacy Policy.
-                    </p>
                   </div>
                 </div>
               )}
@@ -622,78 +432,66 @@ export default function Checkout() {
 
           </div>
 
-          {/* Right: Sticky Order Summary (Col 4) */}
-          <div className="lg:col-span-4">
-            <div className="sticky top-24 bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-5 space-y-4 shadow-sm">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-100 dark:border-white/5">
-                Price Summary
-              </h2>
+          {/* Right Column: Order Summary (Col 5) */}
+          <div className="lg:col-span-5 bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 shadow-soft space-y-5">
+            <h3 className="font-serif text-lg font-bold text-[#1F2A24] pb-2 border-b border-[#E2DCCB]">
+              Order Summary
+            </h3>
 
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Items Total ({cartItems.length})</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">{formatPrice(subtotal)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Delivery Charges</span>
-                  <span>
-                    {deliveryFee === 0 ? (
-                      <span className="text-emerald-600 font-bold uppercase">Free</span>
-                    ) : (
-                      formatPrice(deliveryFee)
-                    )}
-                  </span>
-                </div>
-                {discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-600 font-bold">
-                    <span>Coupon Discount ({appliedCoupon?.code})</span>
-                    <span>- {formatPrice(discountAmount)}</span>
+            {/* Items list */}
+            <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+              {cartItems.map((item) => {
+                const prod = item.product || item
+                const img = Array.isArray(prod.images) && prod.images.length > 0 ? prod.images[0] : prod.image_url
+
+                return (
+                  <div key={item.id} className="flex items-center justify-between gap-3 text-xs py-2 border-b border-[#E2DCCB]/60">
+                    <div className="flex items-center gap-2.5 truncate">
+                      <div className="w-10 h-10 rounded-lg overflow-hidden bg-[#F4F1E8] shrink-0 border border-[#E2DCCB]">
+                        {img ? (
+                          <img src={img} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full bg-[#E8E0CC]/50" />
+                        )}
+                      </div>
+                      <div className="truncate">
+                        <p className="font-semibold text-[#1F2A24] truncate">{prod.name}</p>
+                        <p className="text-[11px] text-[#6B7A70]">Qty: {item.quantity}</p>
+                      </div>
+                    </div>
+                    <span className="font-serif font-bold text-[#1F2A24] shrink-0">
+                      {formatPrice((prod.price || 0) * (item.quantity || 1))}
+                    </span>
                   </div>
-                )}
-                <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex justify-between text-base font-bold text-slate-900 dark:text-white">
-                  <span>Grand Total</span>
-                  <span>{formatPrice(grandTotal)}</span>
-                </div>
-              </div>
+                )
+              })}
+            </div>
 
-              {/* Promo Code Input */}
-              <form onSubmit={handleApplyCoupon} className="pt-2 border-t border-slate-100 dark:border-white/5">
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
-                  Have a Promo Code?
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="e.g. WELCOME10"
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    className="flex-1 py-1.5 px-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-mono uppercase"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer"
-                  >
-                    Apply
-                  </button>
-                </div>
-              </form>
-
-              {/* Loyalty Points Credit Note */}
-              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between">
-                <span>⭐ Points Earned on this order:</span>
-                <span className="font-bold font-mono">+{pointsEarned} Pts</span>
+            {/* Price Breakdown */}
+            <div className="space-y-2 text-xs pt-2 border-t border-[#E2DCCB]">
+              <div className="flex justify-between text-[#6B7A70]">
+                <span>Subtotal</span>
+                <span className="font-semibold text-[#1F2A24]">{formatPrice(subtotal)}</span>
               </div>
-
-              <div className="pt-3 border-t border-slate-100 dark:border-white/5 space-y-2 text-xs text-slate-500">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck size={16} className="text-emerald-600 shrink-0" />
-                  <span>256-bit Bank Grade SSL Security</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Truck size={16} className="text-emerald-600 shrink-0" />
-                  <span>Doorstep delivery across all pin codes</span>
-                </div>
+              <div className="flex justify-between text-[#6B7A70]">
+                <span>Delivery</span>
+                <span>{deliveryFee === 0 ? <span className="font-bold text-[#254336]">FREE</span> : formatPrice(deliveryFee)}</span>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-[#254336] font-semibold">
+                  <span>Discount</span>
+                  <span>-{formatPrice(discountAmount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between items-baseline pt-2 border-t border-[#E2DCCB] text-base font-bold text-[#1F2A24]">
+                <span>Total</span>
+                <span className="font-serif text-xl text-[#254336]">{formatPrice(grandTotal)}</span>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-white border border-[#E2DCCB] text-center space-y-1">
+              <p className="text-xs font-bold text-[#254336]">Support Local Enterprise</p>
+              <p className="text-[11px] text-[#6B7A70]">Your payment directly reaches neighborhood storekeepers and artisans.</p>
             </div>
           </div>
 

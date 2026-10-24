@@ -1,10 +1,11 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { ShieldAlert, ArrowLeft, LogOut, Store, ShoppingBag } from 'lucide-react'
+import { ShieldAlert, ArrowLeft, Store, ShoppingBag } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/constants/routes'
+import BotanicalFlourish from '@/components/common/BotanicalDecoration'
 
 export default function AccessDenied() {
-  const { user, profile, signOut, isVendor, isCustomer } = useAuth()
+  const { user, profile, signOut, isVendor } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -17,44 +18,50 @@ export default function AccessDenied() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F6F2] dark:bg-[#090a0f] flex items-center justify-center p-4 sm:p-6 text-slate-900 dark:text-slate-100">
-      <div className="max-w-md w-full bg-white dark:bg-[#141724] border border-[#E2E5DF] dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-xl text-center space-y-6 animate-fade-in">
-        <div className="w-16 h-16 rounded-2xl bg-rose-100 dark:bg-rose-950/40 text-rose-600 mx-auto flex items-center justify-center shadow-xs">
+    <div className="min-h-screen bg-[#F4F1E8] flex items-center justify-center p-4 sm:p-6 text-[#1F2A24] font-sans selection:bg-[#6B8F71]/30">
+      <div className="relative max-w-md w-full bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 sm:p-8 shadow-soft text-center space-y-6 overflow-hidden">
+        <BotanicalFlourish position="top-right" opacity={0.2} />
+
+        <div className="w-16 h-16 rounded-2xl bg-[#E8E0CC]/60 text-[#254336] mx-auto flex items-center justify-center shadow-xs border border-[#E2DCCB]">
           <ShieldAlert size={32} />
         </div>
 
         <div className="space-y-2">
-          <h1 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">
+          <h1 className="font-serif text-2xl font-bold text-[#1F2A24]">
             Access Restricted
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#6B7A70] leading-relaxed">
             {requiredRole === 'vendor'
-              ? 'This section is reserved exclusively for registered vendors and merchants. You are currently browsing with a customer account.'
+              ? 'This section is reserved exclusively for registered vendors and storekeepers. You are currently browsing with a customer account.'
               : 'This section is reserved for customer accounts. Please switch accounts to continue.'}
           </p>
         </div>
 
         {user && (
-          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/5 text-xs text-left">
-            <p className="text-slate-400">Current Session:</p>
-            <p className="font-bold text-slate-900 dark:text-white truncate">{profile?.full_name || user.email}</p>
-            <p className="text-[11px] text-[#6B8F71] font-semibold uppercase mt-0.5">Role: {profile?.role || 'Guest'}</p>
+          <div className="p-3.5 rounded-2xl bg-white border border-[#E2DCCB] text-xs text-left">
+            <p className="text-[#6B7A70]">Current Active Session:</p>
+            <p className="font-bold text-[#1F2A24] truncate mt-0.5">{profile?.full_name || user.email}</p>
+            <span className="inline-block text-[10px] text-[#254336] bg-[#E8E0CC] font-bold px-2 py-0.5 rounded-full uppercase mt-1">
+              Role: {profile?.role || 'Customer'}
+            </span>
           </div>
         )}
 
         <div className="space-y-2.5 pt-2">
           {requiredRole === 'vendor' ? (
             <button
+              type="button"
               onClick={handleSignOutAndSwitch}
-              className="w-full py-3 px-4 rounded-xl bg-[#254336] hover:bg-[#1e362c] text-white font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
+              className="w-full py-3.5 px-4 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
             >
               <Store size={15} />
               <span>Sign In with Vendor Account</span>
             </button>
           ) : (
             <button
+              type="button"
               onClick={handleSignOutAndSwitch}
-              className="w-full py-3 px-4 rounded-xl bg-[#254336] hover:bg-[#1e362c] text-white font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
+              className="w-full py-3.5 px-4 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
             >
               <ShoppingBag size={15} />
               <span>Sign In with Customer Account</span>
@@ -63,10 +70,10 @@ export default function AccessDenied() {
 
           <Link
             to={isVendor ? ROUTES.VENDOR_DASHBOARD : ROUTES.CUSTOMER_HOME}
-            className="w-full py-2.5 px-4 rounded-xl border border-[#E2E5DF] text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 flex items-center justify-center gap-1.5 transition-colors"
+            className="w-full py-3 px-4 rounded-xl border border-[#E2DCCB] bg-white text-xs font-bold text-[#1F2A24] hover:bg-[#FAF8F2] flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
           >
             <ArrowLeft size={14} />
-            <span>Return to {isVendor ? 'Vendor Dashboard' : 'Customer Home'}</span>
+            <span>Return to {isVendor ? 'Vendor Portal' : 'Customer Home'}</span>
           </Link>
         </div>
       </div>
