@@ -1,13 +1,15 @@
-import { useEffect } from 'react'
+import React, { useEffect } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { ShoppingBag, Store, ArrowRight, ShieldCheck, Sparkles, Navigation } from 'lucide-react'
+import { ShoppingBag, Store, ArrowRight } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/constants/routes'
+import GoGrabLogo from '@/components/common/GoGrabLogo'
+import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
 
 export default function RoleSelection() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { user, profile, loading, isVendor, isCustomer } = useAuth()
+  const { user, profile, loading } = useAuth()
   const forceSelect = searchParams.get('select') === 'true'
 
   useEffect(() => {
@@ -50,144 +52,128 @@ export default function RoleSelection() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F6F2] dark:bg-[#090a0f] text-slate-900 dark:text-slate-100 flex flex-col justify-between p-4 sm:p-6 lg:p-10">
+    <div className="min-h-screen bg-[#F4F1E8] text-[#1F2A24] flex flex-col justify-between p-4 sm:p-6 lg:p-10 relative overflow-hidden font-sans">
+      {/* Botanical Line-Art Leaves in Corners */}
+      <BotanicalFlourish position="top-right" opacity={0.35} />
+      <BotanicalFlourish position="bottom-left" opacity={0.25} />
+
       {/* ── Top Header Bar ── */}
-      <header className="max-w-5xl w-full mx-auto flex items-center justify-between pb-6 border-b border-[#E2E5DF] dark:border-white/10">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-[#254336] flex items-center justify-center text-white font-serif font-black text-xl shadow-md">
-            G
-          </div>
-          <div className="flex flex-col">
-            <span className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-[#254336] dark:text-white leading-none">
-              Go<span className="text-[#6B8F71]">Grab</span>
-            </span>
-            <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest mt-0.5">
-              Local Enterprise Marketplace
-            </span>
-          </div>
-        </div>
+      <header className="max-w-5xl w-full mx-auto flex items-center justify-between pb-6 border-b border-[#E2DCCB] relative z-10">
+        <GoGrabLogo variant="customer" size="md" />
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-slate-500 hidden sm:inline">Already have a customer account?</span>
+          <span className="text-[#6B7A70] hidden sm:inline">Already have an account?</span>
           <Link
             to={ROUTES.CUSTOMER_LOGIN}
             className="text-xs font-bold text-[#254336] hover:underline"
           >
-            Customer Sign In
+            Sign In
           </Link>
         </div>
       </header>
 
-      {/* ── Main Role Selection Content ── */}
-      <main className="max-w-4xl w-full mx-auto my-auto py-10 space-y-8 text-center animate-fade-in">
+      {/* ── Main Content ── */}
+      <main className="max-w-4xl w-full mx-auto my-auto py-8 sm:py-12 space-y-8 text-center relative z-10 animate-fade-in">
         <div className="space-y-3 max-w-2xl mx-auto">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#DDE5DE] text-[#254336]">
-            <Sparkles size={13} />
-            <span>Welcome to Go Grab</span>
-          </span>
-          <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#254336] dark:text-white leading-tight">
-            How would you like to continue?
+          <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#1F2A24] tracking-tight">
+            Welcome to Go Grab
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Choose whether you are shopping from verified neighborhood sellers or managing your own local enterprise storefront.
+          <p className="text-sm sm:text-base text-[#6B7A70] max-w-lg mx-auto leading-relaxed">
+            Start Local. Shop Across India. Choose how you would like to proceed today.
           </p>
         </div>
 
-        {/* ── Two Large Role Option Cards ── */}
+        {/* ── Two Large Equal Cards Side-by-Side ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 text-left">
 
-          {/* Option 1: Customer Card */}
+          {/* Option 1: Customer Card (Cream Card, Shopping Basket, Forest Green Button) */}
           <div
             onClick={handleSelectCustomer}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleSelectCustomer() }}
             role="button"
             tabIndex={0}
-            className="group relative bg-white dark:bg-[#141724] border-2 border-[#E2E5DF] dark:border-white/10 hover:border-[#254336] rounded-3xl p-6 sm:p-8 transition-all duration-300 shadow-sm hover:shadow-xl cursor-pointer flex flex-col justify-between space-y-6 focus:outline-none focus:ring-4 focus:ring-[#254336]/20"
+            aria-label="I'm a Customer. Browse and buy from local sellers, no login needed."
+            className="group relative bg-[#FAF8F2] border-2 border-[#E2DCCB] hover:border-[#6B8F71] rounded-2xl p-6 sm:p-8 transition-all duration-300 shadow-soft hover:shadow-lift hover:-translate-y-1 cursor-pointer flex flex-col justify-between space-y-6 focus:outline-none focus:ring-4 focus:ring-[#6B8F71]/30 select-none"
           >
             <div className="space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#DDE5DE] text-[#254336] flex items-center justify-center transition-transform group-hover:scale-110 shadow-xs">
+              <div className="w-14 h-14 rounded-2xl bg-[#E8E0CC] text-[#254336] flex items-center justify-center transition-transform group-hover:scale-105 shadow-xs">
                 <ShoppingBag size={28} />
               </div>
 
               <div>
-                <span className="text-[11px] font-bold text-[#6B8F71] uppercase tracking-wider block mb-1">
-                  Shoppers & Buyers
-                </span>
-                <h2 className="font-serif text-2xl font-bold text-[#254336] dark:text-white">
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">
                   I'm a Customer
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-                  Discover authentic local products, compare neighborhood shops, and order for doorstep delivery or convenient in-store pickup.
+                <p className="text-xs sm:text-sm text-[#6B7A70] mt-2 leading-relaxed">
+                  Browse and buy from local sellers, no login needed. Discover authentic crafts, food, textiles, and everyday essentials.
                 </p>
               </div>
 
-              {/* Badges */}
               <div className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-medium">
+                <span className="px-2.5 py-1 rounded-full bg-[#E8E0CC]/60 text-[#254336] font-semibold">
                   ✓ Instant browsing
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-medium">
-                  ✓ No login required
+                <span className="px-2.5 py-1 rounded-full bg-[#E8E0CC]/60 text-[#254336] font-semibold">
+                  ✓ Guest cart enabled
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-medium">
-                  ✓ Same-day pickup
+                <span className="px-2.5 py-1 rounded-full bg-[#E8E0CC]/60 text-[#254336] font-semibold">
+                  ✓ No login required
                 </span>
               </div>
             </div>
 
             <button
               type="button"
-              className="w-full py-3.5 px-5 rounded-2xl bg-[#254336] group-hover:bg-[#1e362c] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer"
+              tabIndex={-1}
+              className="w-full py-3.5 px-5 rounded-xl bg-[#254336] group-hover:bg-[#1D362B] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-xs group-hover:shadow-sm"
             >
-              <span>Start Shopping as Customer</span>
+              <span>Explore Marketplace</span>
               <ArrowRight size={16} />
             </button>
           </div>
 
-          {/* Option 2: Vendor Card */}
+          {/* Option 2: Vendor Card (Forest Green Card, Storefront Icon, Cream Button) */}
           <div
             onClick={handleSelectVendor}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleSelectVendor() }}
             role="button"
             tabIndex={0}
-            className="group relative bg-white dark:bg-[#141724] border-2 border-[#E2E5DF] dark:border-white/10 hover:border-[#6B8F71] rounded-3xl p-6 sm:p-8 transition-all duration-300 shadow-sm hover:shadow-xl cursor-pointer flex flex-col justify-between space-y-6 focus:outline-none focus:ring-4 focus:ring-[#6B8F71]/20"
+            aria-label="I'm a Vendor. Sell your products to customers across India."
+            className="group relative bg-[#254336] border-2 border-[#1B3127] hover:border-[#6B8F71] text-white rounded-2xl p-6 sm:p-8 transition-all duration-300 shadow-soft hover:shadow-lift hover:-translate-y-1 cursor-pointer flex flex-col justify-between space-y-6 focus:outline-none focus:ring-4 focus:ring-[#6B8F71]/40 select-none"
           >
             <div className="space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#F2EAE1] text-[#A66E38] flex items-center justify-center transition-transform group-hover:scale-110 shadow-xs">
+              <div className="w-14 h-14 rounded-2xl bg-white/15 text-[#E8E0CC] flex items-center justify-center transition-transform group-hover:scale-105 shadow-xs">
                 <Store size={28} />
               </div>
 
               <div>
-                <span className="text-[11px] font-bold text-[#A66E38] uppercase tracking-wider block mb-1">
-                  Local Merchants & Artisans
-                </span>
-                <h2 className="font-serif text-2xl font-bold text-slate-900 dark:text-white">
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#FAF8F2]">
                   I'm a Vendor
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-                  Create your public digital storefront, manage products & inventory, process orders, and reach customers across your city.
+                <p className="text-xs sm:text-sm text-[#E8E0CC]/90 mt-2 leading-relaxed">
+                  Sell your products to customers across India. Manage inventory, orders, storefront identity, and local delivery.
                 </p>
               </div>
 
-              {/* Badges */}
               <div className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-medium">
-                  ✓ Public storefront
+                <span className="px-2.5 py-1 rounded-full bg-white/10 text-[#FAF8F2] font-semibold">
+                  ✓ Verified local store
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-medium">
-                  ✓ QR standee generator
+                <span className="px-2.5 py-1 rounded-full bg-white/10 text-[#FAF8F2] font-semibold">
+                  ✓ Direct customer reach
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-medium">
-                  ✓ Real-time sales analytics
+                <span className="px-2.5 py-1 rounded-full bg-white/10 text-[#FAF8F2] font-semibold">
+                  ✓ Secure seller portal
                 </span>
               </div>
             </div>
 
             <button
               type="button"
-              className="w-full py-3.5 px-5 rounded-2xl bg-[#1e293b] group-hover:bg-slate-900 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer"
+              tabIndex={-1}
+              className="w-full py-3.5 px-5 rounded-xl bg-[#E8E0CC] group-hover:bg-[#D9CEB2] text-[#254336] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-xs"
             >
-              <span>Sign In as Vendor (Login Required)</span>
+              <span>Vendor Login & Portal</span>
               <ArrowRight size={16} />
             </button>
           </div>
@@ -196,12 +182,8 @@ export default function RoleSelection() {
       </main>
 
       {/* ── Footer ── */}
-      <footer className="max-w-5xl w-full mx-auto pt-6 border-t border-[#E2E5DF] dark:border-white/10 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-        <p>© {new Date().getFullYear()} Go Grab Multi-Vendor Marketplace. Empowering Indian Small Enterprises.</p>
-        <div className="flex items-center gap-4">
-          <Link to={ROUTES.SHOPS} className="hover:text-[#254336]">Browse Shops</Link>
-          <Link to={ROUTES.VENDOR_SIGNUP} className="hover:text-[#254336]">Register New Shop</Link>
-        </div>
+      <footer className="max-w-5xl w-full mx-auto text-center pt-6 border-t border-[#E2DCCB] text-xs text-[#6B7A70] relative z-10">
+        <p>© 2026 Go Grab. All rights reserved. Supporting neighborhood sellers & artisans across India.</p>
       </footer>
     </div>
   )

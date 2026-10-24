@@ -1,24 +1,28 @@
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { Store, CheckCircle2, ArrowRight, Upload, Printer, Sparkles, MapPin, Phone, Truck } from 'lucide-react'
+import { Store, CheckCircle2, ArrowRight, Printer, Sparkles, MapPin, Phone, Truck } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/constants/routes'
+import { FIXED_CATEGORIES } from '@/constants/categories'
 import { QRCodeSVG } from 'qrcode.react'
 import toast from 'react-hot-toast'
+import GoGrabLogo from '@/components/common/GoGrabLogo'
+import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
+import { Button, Input, Select, Toggle, StepperProgress } from '@/components/ui'
 
 export default function VendorOnboarding() {
   const { user } = useAuth()
   const navigate = useNavigate()
 
-  const [step, setStep] = useState(1)
+  const [step, setStep] = useState(0) // 0: Identity, 1: Fulfillment, 2: Standee
   const [loading, setLoading] = useState(false)
   const [vendorId, setVendorId] = useState(null)
 
   const [formData, setFormData] = useState({
     business_name: '',
     owner_name: '',
-    category: 'Kirana & Grocery',
+    category: FIXED_CATEGORIES[0],
     city: 'Bengaluru',
     pincode: '',
     address: '',
@@ -52,7 +56,7 @@ export default function VendorOnboarding() {
           ...prev,
           business_name: data.business_name || '',
           owner_name: data.owner_name || '',
-          category: data.category || 'Kirana & Grocery',
+          category: data.category || FIXED_CATEGORIES[0],
           city: data.city || data.address?.city || 'Bengaluru',
           pincode: data.pincode || data.address?.pincode || '',
           address: typeof data.address === 'string' ? data.address : data.address?.street || '',
@@ -85,7 +89,7 @@ export default function VendorOnboarding() {
     if (!formData.slug) {
       setFormData((prev) => ({ ...prev, slug: handleSlugify(prev.business_name) }))
     }
-    setStep(2)
+    setStep(1)
   }
 
   const handleStep2Submit = async (e) => {
@@ -104,318 +108,309 @@ export default function VendorOnboarding() {
         slug: formData.slug || handleSlugify(formData.business_name),
         offers_pickup: formData.offers_pickup,
         offers_delivery: formData.offers_delivery,
-        delivery_radius_km: Number(formData.delivery_radius_km),
-        delivery_fee: Number(formData.delivery_fee),
+        delivery_radius_km: Number(formData.delivery_radius_km) || 5,
+        min_delivery_order: Number(formData.min_delivery_order) || 0,
+        delivery_fee: Number(formData.delivery_fee) || 0,
         delivery_time_est: formData.delivery_time_est,
-        is_verified: true,
       }
 
       if (vendorId) {
         await supabase.from('vendors').update(payload).eq('id', vendorId)
       } else {
-        const generatedCode = `VND-${Math.floor(100000 + Math.random() * 900000)}`
-        payload.vendor_id = generatedCode
-        await supabase.from('vendors').insert([payload])
+        const { data: newVnd } = await supabase.from('vendors').insert(payload).select('id').single()
+        if (newVnd) setVendorId(newVnd.id)
       }
 
-      toast.success('Store setup saved successfully!')
-      setStep(3)
-    } catch {
-      toast.error('Could not save store details.')
+      toast.success('Store details saved!')
+      setStep(2)
+    } catch (err) {
+      toast.error('Failed to save store profile. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
-  const storefrontUrl = `${window.location.origin}/shop/${formData.slug || 'my-shop'}`
+  const storefrontUrl = `${window.location.origin}/shop/${formData.slug || 'my-store'}`
+
+  const handlePrint = () => {
+    window.print()
+  }
+
+  const onboardingSteps = ['Store Identity', 'Fulfillment & Slug', 'QR Standee Launch']
 
   return (
-    <div className="min-h-screen bg-[#F5F6F2] dark:bg-[#090a0f] text-slate-900 dark:text-slate-100 flex flex-col justify-between p-4 sm:p-6 lg:p-10">
-      {/* ── Top Bar ── */}
-      <header className="max-w-3xl w-full mx-auto flex items-center justify-between pb-4 border-b border-[#E2E5DF] dark:border-white/10">
-        <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl bg-[#254336] text-white font-serif font-black flex items-center justify-center">
-            G
-          </div>
-          <span className="font-serif text-xl font-bold text-[#254336] dark:text-white">
-            GoGrab Merchant Onboarding
-          </span>
+    <div className="min-h-screen bg-[#F4F1E8] text-[#1F2A24] p-4 sm:p-6 lg:p-12 relative overflow-hidden font-sans">
+      <BotanicalFlourish position="top-right" opacity={0.3} />
+      <BotanicalFlourish position="bottom-left" opacity={0.2} />
+
+      <div className="max-w-3xl mx-auto space-y-8 relative z-10">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-4 border-b border-[#E2DCCB]">
+          <GoGrabLogo variant="vendor" size="md" />
+          <Link
+            to={ROUTES.VENDOR_DASHBOARD}
+            className="text-xs font-semibold text-[#6B7A70] hover:text-[#254336] transition-colors"
+          >
+            Skip to Dashboard →
+          </Link>
         </div>
 
-        {/* Step Indicator */}
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-          <span className={step >= 1 ? 'text-[#254336] font-bold' : ''}>1. Store Info</span>
-          <span>→</span>
-          <span className={step >= 2 ? 'text-[#254336] font-bold' : ''}>2. Fulfillment</span>
-          <span>→</span>
-          <span className={step >= 3 ? 'text-[#254336] font-bold' : ''}>3. Launch</span>
-        </div>
-      </header>
+        {/* Stepper Progress */}
+        <StepperProgress
+          steps={onboardingSteps}
+          currentStep={step}
+          onStepClick={(idx) => {
+            if (idx < step) setStep(idx)
+          }}
+        />
 
-      {/* ── Content Container ── */}
-      <main className="max-w-xl w-full mx-auto my-auto py-8">
-        {step === 1 && (
-          <div className="bg-white dark:bg-[#141724] border border-[#E2E5DF] dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 animate-fade-in">
+        {/* ── Step 0: Store Identity ── */}
+        {step === 0 && (
+          <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-6 sm:p-10 shadow-soft space-y-6 animate-fade-in">
             <div className="space-y-1">
               <span className="text-xs font-bold uppercase tracking-wider text-[#6B8F71]">Step 1 of 3</span>
-              <h1 className="font-serif text-2xl font-bold text-[#254336] dark:text-white">
-                Set up your store identity
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">
+                Your Store Identity
               </h1>
-              <p className="text-xs text-slate-500">
-                Provide basic details about your shop so neighborhood customers can find you.
+              <p className="text-xs sm:text-sm text-[#6B7A70]">
+                Tell neighborhood customers about your store, category, and where you are located.
               </p>
             </div>
 
-            <form onSubmit={handleStep1Submit} className="space-y-4 text-xs">
-              <div>
-                <label className="font-semibold block mb-1">Business / Store Name *</label>
-                <input
-                  type="text"
+            <form onSubmit={handleStep1Submit} className="space-y-4">
+              <Input
+                label="Store / Business Name"
+                required
+                value={formData.business_name}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setFormData((prev) => ({
+                    ...prev,
+                    business_name: val,
+                    slug: prev.slug || handleSlugify(val),
+                  }))
+                }}
+                placeholder="e.g. Kaveri Silks & Regional Crafts"
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Owner / Contact Person"
+                  value={formData.owner_name}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, owner_name: e.target.value }))}
+                  placeholder="e.g. Ramesh Kumar"
+                />
+
+                <Select
+                  label="Primary Category"
+                  value={formData.category}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, category: e.target.value }))}
+                  options={FIXED_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="City / Town"
+                  value={formData.city}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, city: e.target.value }))}
+                  placeholder="e.g. Hubli, Dharwad, Mysuru"
+                />
+
+                <Input
+                  label="Pincode *"
                   required
-                  value={formData.business_name}
-                  onChange={(e) => {
-                    const name = e.target.value
-                    setFormData((prev) => ({
-                      ...prev,
-                      business_name: name,
-                      slug: handleSlugify(name),
-                    }))
-                  }}
-                  placeholder="e.g. Ramesh Kirana & Provisions"
-                  className="w-full py-2.5 px-3 rounded-xl border border-[#E2E5DF] dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#254336]"
+                  maxLength={6}
+                  value={formData.pincode}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, pincode: e.target.value.replace(/\D/g, '') }))}
+                  placeholder="6-digit PIN (e.g. 580020)"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold block mb-1">Owner Name</label>
-                  <input
-                    type="text"
-                    value={formData.owner_name}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, owner_name: e.target.value }))}
-                    placeholder="e.g. Ramesh Kumar"
-                    className="w-full py-2.5 px-3 rounded-xl border border-[#E2E5DF] dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs text-slate-900 dark:text-white"
-                  />
-                </div>
+              <Input
+                label="Street Address / Landmark"
+                value={formData.address}
+                onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
+                placeholder="Shop No. 12, Market Square Road"
+              />
 
-                <div>
-                  <label className="font-semibold block mb-1">Primary Category</label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, category: e.target.value }))}
-                    className="w-full py-2.5 px-3 rounded-xl border border-[#E2E5DF] dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs text-slate-900 dark:text-white"
-                  >
-                    <option value="Kirana & Grocery">Kirana & Grocery</option>
-                    <option value="Fashion & Handlooms">Fashion & Handlooms</option>
-                    <option value="Home & Kitchen">Home & Kitchen</option>
-                    <option value="Handicrafts & Decor">Handicrafts & Decor</option>
-                    <option value="Bakery & Sweets">Bakery & Sweets</option>
-                    <option value="Organic & Spices">Organic & Spices</option>
-                  </select>
-                </div>
-              </div>
+              <Input
+                label="WhatsApp / Inquiry Number"
+                type="tel"
+                value={formData.contact_whatsapp}
+                onChange={(e) => setFormData((prev) => ({ ...prev, contact_whatsapp: e.target.value }))}
+                placeholder="10-digit mobile number for customer direct orders"
+              />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold block mb-1">City</label>
-                  <input
-                    type="text"
-                    value={formData.city}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, city: e.target.value }))}
-                    placeholder="e.g. Mysuru"
-                    className="w-full py-2.5 px-3 rounded-xl border border-[#E2E5DF] dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold block mb-1">Pincode *</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={6}
-                    value={formData.pincode}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, pincode: e.target.value.replace(/\D/g, '') }))}
-                    placeholder="6-digit PIN (e.g. 570001)"
-                    className="w-full py-2.5 px-3 rounded-xl border border-[#E2E5DF] dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-semibold block mb-1">WhatsApp / Contact Phone</label>
-                <input
-                  type="tel"
-                  value={formData.contact_whatsapp}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, contact_whatsapp: e.target.value }))}
-                  placeholder="e.g. 9876543210 (for customer order inquiries)"
-                  className="w-full py-2.5 px-3 rounded-xl border border-[#E2E5DF] dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs"
-                />
-              </div>
-
-              <button
+              <Button
                 type="submit"
-                className="w-full py-3 px-4 rounded-xl bg-[#254336] hover:bg-[#1e362c] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer pt-2"
+                variant="primary"
+                className="w-full h-11 text-sm font-bold mt-2"
               >
                 <span>Continue to Fulfillment Setup</span>
-                <ArrowRight size={15} />
-              </button>
+                <ArrowRight size={16} />
+              </Button>
             </form>
           </div>
         )}
 
-        {step === 2 && (
-          <div className="bg-white dark:bg-[#141724] border border-[#E2E5DF] dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 animate-fade-in">
+        {/* ── Step 1: Fulfillment & URL ── */}
+        {step === 1 && (
+          <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-6 sm:p-10 shadow-soft space-y-6 animate-fade-in">
             <div className="space-y-1">
               <span className="text-xs font-bold uppercase tracking-wider text-[#6B8F71]">Step 2 of 3</span>
-              <h1 className="font-serif text-2xl font-bold text-[#254336] dark:text-white">
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">
                 Fulfillment & Public URL
               </h1>
-              <p className="text-xs text-slate-500">
-                Configure pickup and delivery options for your neighborhood customers.
+              <p className="text-xs sm:text-sm text-[#6B7A70]">
+                Configure how you serve local shoppers and customize your public store URL.
               </p>
             </div>
 
-            <form onSubmit={handleStep2Submit} className="space-y-4 text-xs">
-              <div>
-                <label className="font-semibold block mb-1">Custom Public Storefront Slug</label>
-                <div className="flex items-center rounded-xl border border-[#E2E5DF] dark:border-white/10 overflow-hidden bg-slate-50 dark:bg-white/5">
-                  <span className="px-3 py-2.5 text-slate-400 bg-slate-100 dark:bg-white/10 border-r border-[#E2E5DF] dark:border-white/10">
-                    gograb.in/shop/
-                  </span>
-                  <input
-                    type="text"
-                    value={formData.slug}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, slug: handleSlugify(e.target.value) }))}
-                    placeholder="my-store-name"
-                    className="flex-1 py-2.5 px-3 bg-transparent text-xs text-[#254336] dark:text-white font-mono focus:outline-none"
-                  />
-                </div>
-              </div>
+            <form onSubmit={handleStep2Submit} className="space-y-5">
+              <Input
+                label="Custom Storefront URL Slug"
+                value={formData.slug}
+                onChange={(e) => setFormData((prev) => ({ ...prev, slug: handleSlugify(e.target.value) }))}
+                helperText={`Your public link: ${storefrontUrl}`}
+              />
 
-              {/* Toggles */}
-              <div className="space-y-3 pt-2">
-                <label className="flex items-start gap-3 p-3 rounded-2xl border border-[#E2E5DF] bg-[#F5F6F2] dark:bg-white/5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.offers_pickup}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, offers_pickup: e.target.checked }))}
-                    className="mt-0.5 accent-[#254336]"
-                  />
-                  <div>
-                    <span className="font-bold text-slate-900 dark:text-white block">In-Store Pickup</span>
-                    <span className="text-slate-500 text-[11px]">Customers can reserve online and pick up at your shop for free.</span>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 p-3 rounded-2xl border border-[#E2E5DF] bg-[#F5F6F2] dark:bg-white/5 cursor-pointer">
-                  <input
-                    type="checkbox"
+              <div className="p-4 rounded-xl bg-[#E8E0CC]/40 border border-[#E2DCCB] space-y-3">
+                <Toggle
+                  label="In-Store Countertop Pickup"
+                  description="Shoppers can reserve items on Go Grab and pick them up at your store."
+                  checked={formData.offers_pickup}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, offers_pickup: e.target.checked }))}
+                />
+                <div className="border-t border-[#E2DCCB]/60 pt-3">
+                  <Toggle
+                    label="Local Doorstep Delivery"
+                    description="Deliver to nearby customer addresses within your custom radius."
                     checked={formData.offers_delivery}
                     onChange={(e) => setFormData((prev) => ({ ...prev, offers_delivery: e.target.checked }))}
-                    className="mt-0.5 accent-[#254336]"
                   />
-                  <div>
-                    <span className="font-bold text-slate-900 dark:text-white block">Local Doorstep Delivery</span>
-                    <span className="text-slate-500 text-[11px]">Deliver orders within your neighborhood radius.</span>
-                  </div>
-                </label>
+                </div>
               </div>
 
               {formData.offers_delivery && (
-                <div className="grid grid-cols-2 gap-3 pt-2">
-                  <div>
-                    <label className="font-semibold block mb-1">Delivery Radius (km)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={30}
-                      value={formData.delivery_radius_km}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, delivery_radius_km: e.target.value }))}
-                      className="w-full py-2 px-3 rounded-xl border border-[#E2E5DF] bg-slate-50 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold block mb-1">Delivery Fee (₹)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={formData.delivery_fee}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, delivery_fee: e.target.value }))}
-                      className="w-full py-2 px-3 rounded-xl border border-[#E2E5DF] bg-slate-50 text-xs"
-                    />
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                  <Input
+                    label="Delivery Radius (km)"
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={formData.delivery_radius_km}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, delivery_radius_km: e.target.value }))}
+                  />
+                  <Input
+                    label="Delivery Fee (₹)"
+                    type="number"
+                    min={0}
+                    value={formData.delivery_fee}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, delivery_fee: e.target.value }))}
+                  />
+                  <Input
+                    label="Estimated Time"
+                    value={formData.delivery_time_est}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, delivery_time_est: e.target.value }))}
+                    placeholder="e.g. 2-4 hours"
+                  />
                 </div>
               )}
 
-              <div className="flex gap-2 pt-2">
-                <button
+              <div className="flex items-center gap-3 pt-2">
+                <Button
                   type="button"
-                  onClick={() => setStep(1)}
-                  className="w-1/3 py-3 px-4 rounded-xl border border-[#E2E5DF] text-slate-600 font-bold text-xs"
+                  variant="secondary"
+                  onClick={() => setStep(0)}
+                  className="w-1/3"
                 >
-                  Back
-                </button>
-                <button
+                  ← Back
+                </Button>
+                <Button
                   type="submit"
-                  disabled={loading}
-                  className="w-2/3 py-3 px-4 rounded-xl bg-[#254336] hover:bg-[#1e362c] text-white font-bold text-xs flex items-center justify-center gap-2"
+                  variant="primary"
+                  loading={loading}
+                  className="w-2/3"
                 >
-                  <span>{loading ? 'Saving Store...' : 'Complete & Launch'}</span>
-                  <ArrowRight size={15} />
-                </button>
+                  <span>Save & Generate QR Standee</span>
+                  <ArrowRight size={16} />
+                </Button>
               </div>
             </form>
           </div>
         )}
 
-        {step === 3 && (
-          <div className="bg-white dark:bg-[#141724] border border-[#E2E5DF] dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 text-center animate-fade-in">
-            <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#254336] mx-auto flex items-center justify-center">
-              <CheckCircle2 size={36} />
-            </div>
-
-            <div className="space-y-1">
-              <h1 className="font-serif text-2xl font-bold text-[#254336] dark:text-white">
-                Your Store is Ready on Go Grab!
+        {/* ── Step 2: QR Standee & Launchpad ── */}
+        {step === 2 && (
+          <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-6 sm:p-10 shadow-soft space-y-8 animate-fade-in text-center">
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#6B8F71]">Step 3 of 3 • Launchpad</span>
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">
+                Your Store is Live on Go Grab!
               </h1>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Your storefront URL is live. Display your QR standee on your store counter to turn walk-ins into repeat buyers.
+              <p className="text-xs sm:text-sm text-[#6B7A70] max-w-lg mx-auto">
+                Print your personalized countertop QR standee. Walk-in customers can scan it to browse your live catalog, order out-of-stock items, or pay digitally.
               </p>
             </div>
 
-            {/* QR Code Standee Preview */}
-            <div className="p-4 rounded-2xl border border-[#E2E5DF] bg-[#F5F6F2] max-w-xs mx-auto space-y-2">
-              <div className="bg-white p-3 rounded-xl inline-block shadow-xs">
-                <QRCodeSVG value={storefrontUrl} size={130} />
+            {/* Printable Countertop Standee Preview */}
+            <div
+              id="qr-standee"
+              className="max-w-xs mx-auto bg-white border-2 border-[#254336] rounded-2xl p-6 shadow-lift space-y-4 text-center print:border-none print:shadow-none"
+            >
+              <div className="flex items-center justify-center gap-1.5 pb-2 border-b border-[#E2DCCB]">
+                <GoGrabLogo variant="compact" size="sm" />
               </div>
-              <p className="font-bold text-xs text-[#254336]">{formData.business_name}</p>
-              <p className="text-[10px] text-slate-500 font-mono">{storefrontUrl}</p>
+
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B8F71] block">
+                  Scan to Shop Online
+                </span>
+                <h3 className="font-serif font-bold text-lg text-[#1F2A24] mt-0.5 line-clamp-1">
+                  {formData.business_name || 'My Local Store'}
+                </h3>
+              </div>
+
+              {/* QR Code */}
+              <div className="p-3 bg-[#FAF8F2] rounded-xl border border-[#E2DCCB] inline-block shadow-inner">
+                <QRCodeSVG
+                  value={storefrontUrl}
+                  size={160}
+                  level="H"
+                  includeMargin={false}
+                  fgColor="#254336"
+                />
+              </div>
+
+              <div className="text-[11px] text-[#6B7A70] leading-tight space-y-1">
+                <p className="font-semibold text-[#1F2A24]">{storefrontUrl}</p>
+                <p>Support your neighborhood seller on Go Grab</p>
+              </div>
             </div>
 
-            <div className="space-y-2.5 pt-2">
-              <button
-                onClick={() => window.print()}
-                className="w-full py-2.5 px-4 rounded-xl border border-[#E2E5DF] text-[#254336] font-bold text-xs flex items-center justify-center gap-2 hover:bg-slate-50 cursor-pointer"
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <Button
+                variant="secondary"
+                onClick={handlePrint}
+                className="w-full sm:w-auto"
               >
-                <Printer size={15} />
-                <span>Print Counter QR Standee</span>
-              </button>
+                <Printer size={16} />
+                <span>Print Countertop Standee</span>
+              </Button>
 
-              <button
+              <Button
+                variant="primary"
                 onClick={() => navigate(ROUTES.VENDOR_DASHBOARD)}
-                className="w-full py-3 px-4 rounded-xl bg-[#254336] hover:bg-[#1e362c] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                className="w-full sm:w-auto"
               >
                 <span>Go to Vendor Dashboard</span>
-                <ArrowRight size={15} />
-              </button>
+                <ArrowRight size={16} />
+              </Button>
             </div>
           </div>
         )}
-      </main>
-
-      <footer className="max-w-3xl w-full mx-auto pt-4 border-t border-[#E2E5DF] dark:border-white/10 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} Go Grab Merchant Portal • Empowering Local Enterprise
-      </footer>
+      </div>
     </div>
   )
 }

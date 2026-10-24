@@ -1,18 +1,20 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Eye, EyeOff, Mail, Lock, ShoppingBag, AlertCircle } from 'lucide-react'
+import { Mail, Lock, ShoppingBag, ArrowRight, ShieldCheck, Heart, Sparkles, AlertCircle } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { customerLoginSchema } from '@/lib/validators'
 import { ROUTES } from '@/constants/routes'
 import toast from 'react-hot-toast'
+import GoGrabLogo from '@/components/common/GoGrabLogo'
+import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
+import { Button, Input } from '@/components/ui'
 
 export default function CustomerLogin() {
-  const navigate  = useNavigate()
-  const location  = useLocation()
-  const from      = location.state?.from?.pathname ?? ROUTES.CUSTOMER_HOME
-  const [showPw, setShowPw] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.state?.from?.pathname ?? ROUTES.CUSTOMER_HOME
   const [loading, setLoading] = useState(false)
 
   const {
@@ -54,142 +56,166 @@ export default function CustomerLogin() {
     }
 
     localStorage.setItem('gograb_last_role', 'customer')
-    toast.success('Welcome back! 👋')
+    toast.success('Welcome back to Go Grab! 👋')
     navigate(from === '/' ? ROUTES.CUSTOMER_HOME : from, { replace: true })
   }
 
   return (
-    <div className="min-h-screen flex">
-      {/* ── Left Panel (Brand) ─────────────────────────── */}
-      <div className="hidden lg:flex flex-1 gradient-brand items-center justify-center p-12 relative overflow-hidden">
-        <div className="absolute inset-0 bg-black/20" />
-        <div className="relative z-10 text-white text-center space-y-6 max-w-md">
-          <div className="w-20 h-20 rounded-3xl bg-white/20 flex items-center justify-center mx-auto backdrop-blur">
-            <ShoppingBag size={40} />
+    <div className="min-h-screen bg-[#F4F1E8] flex">
+      {/* ── Left Panel (Green Botanical Panel) ─────────────────── */}
+      <div className="hidden lg:flex flex-1 bg-[#254336] text-[#FAF8F2] p-12 lg:p-16 relative flex-col justify-between overflow-hidden select-none">
+        <BotanicalFlourish position="top-right" color="#E8E0CC" opacity={0.3} />
+        <BotanicalFlourish position="bottom-left" color="#6B8F71" opacity={0.25} />
+
+        {/* Top Logo */}
+        <div className="relative z-10">
+          <GoGrabLogo variant="customer" size="lg" light />
+        </div>
+
+        {/* Center Copy & Benefit List */}
+        <div className="relative z-10 max-w-md space-y-6">
+          <div className="space-y-3">
+            <span className="text-xs font-semibold tracking-widest text-[#E8E0CC] uppercase">
+              Customer Portal
+            </span>
+            <h1 className="font-serif text-4xl sm:text-5xl font-bold text-[#FAF8F2] leading-tight">
+              Local finds, from local hands.
+            </h1>
+            <p className="text-sm text-[#E8E0CC]/90 leading-relaxed font-sans">
+              Sign in to manage your orders, saved delivery addresses, and personal wishlist across neighborhood shops in India.
+            </p>
           </div>
-          <h1 className="font-display text-4xl font-bold">Welcome to GoGrab</h1>
-          <p className="text-white/80 text-lg">
-            Shop from thousands of verified vendors. Fast delivery, easy returns, secure payments.
-          </p>
-          <div className="grid grid-cols-3 gap-4 pt-4">
-            {['10K+ Products', '500+ Vendors', '50K+ Customers'].map((s) => (
-              <div key={s} className="bg-white/10 rounded-xl p-3 backdrop-blur-sm border border-white/20">
-                <p className="font-bold text-sm">{s}</p>
+
+          <div className="space-y-3.5 pt-4 border-t border-white/15">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[#E8E0CC] mt-0.5">
+                <Heart size={16} />
               </div>
-            ))}
+              <div className="text-xs">
+                <p className="font-bold text-[#FAF8F2]">Support Local Artisans</p>
+                <p className="text-[#E8E0CC]/80 mt-0.5">Every purchase directly supports small enterprises & neighborhood craftspeople.</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[#E8E0CC] mt-0.5">
+                <ShieldCheck size={16} />
+              </div>
+              <div className="text-xs">
+                <p className="font-bold text-[#FAF8F2]">Secure Checkout & Guarantee</p>
+                <p className="text-[#E8E0CC]/80 mt-0.5">Encrypted UPI and card payments powered by Cashfree sandbox protection.</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[#E8E0CC] mt-0.5">
+                <Sparkles size={16} />
+              </div>
+              <div className="text-xs">
+                <p className="font-bold text-[#FAF8F2]">Doorstep or Pickup</p>
+                <p className="text-[#E8E0CC]/80 mt-0.5">Choose fast local home delivery or same-day in-store pickup.</p>
+              </div>
+            </div>
           </div>
+        </div>
+
+        {/* Bottom Tagline */}
+        <div className="relative z-10 text-xs text-[#E8E0CC]/75">
+          <p>© 2026 Go Grab • Start Local. Shop Across India.</p>
         </div>
       </div>
 
-      {/* ── Right Panel (Form) ──────────────────────────── */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
-        <div className="w-full max-w-md animate-fade-in">
+      {/* ── Right Panel (Form Card) ────────────────────────────── */}
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 relative overflow-hidden">
+        <BotanicalFlourish position="top-left" opacity={0.2} className="lg:hidden" />
 
-          {/* Mobile logo */}
-          <div className="lg:hidden flex items-center gap-2 mb-8">
-            <div className="w-10 h-10 rounded-xl gradient-brand flex items-center justify-center">
-              <ShoppingBag size={20} className="text-white" />
-            </div>
-            <span className="font-display font-bold text-2xl gradient-text">GoGrab</span>
+        <div className="w-full max-w-md bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-6 sm:p-10 shadow-soft animate-fade-in relative z-10 space-y-6">
+          {/* Mobile Logo Header */}
+          <div className="lg:hidden flex justify-center pb-2">
+            <GoGrabLogo variant="customer" size="md" />
           </div>
 
-          <div className="mb-8">
-            <h2 className="font-display text-3xl font-bold">Customer Login</h2>
-            <p className="text-slate-400 mt-2">
+          <div className="space-y-1">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">
+              Customer Sign In
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B7A70]">
               Don't have an account?{' '}
-              <Link to={ROUTES.CUSTOMER_SIGNUP} className="text-brand-400 hover:text-brand-300 font-medium">
-                Sign up free
+              <Link
+                to={ROUTES.CUSTOMER_SIGNUP}
+                className="text-[#254336] font-bold hover:underline"
+              >
+                Create one now
               </Link>
             </p>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-
-            {/* Root error */}
-            {errors.root && (
-              <div className="flex items-center gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm animate-fade-in">
-                <AlertCircle size={18} className="flex-shrink-0" />
-                {errors.root.message}
-              </div>
-            )}
-
-            {/* Email */}
-            <div className="form-group">
-              <label className="form-label" htmlFor="email">Email</label>
-              <div className="relative">
-                <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  className={`input pl-9 ${errors.email ? 'input-error' : ''}`}
-                  {...register('email')}
-                />
-              </div>
-              {errors.email && (
-                <p className="form-error"><AlertCircle size={13} />{errors.email.message}</p>
-              )}
+          {errors.root && (
+            <div className="p-3 rounded-xl bg-[#F78B83]/15 border border-[#F78B83]/30 text-[#C53030] text-xs font-semibold flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0" />
+              <span>{errors.root.message}</span>
             </div>
+          )}
 
-            {/* Password */}
-            <div className="form-group">
-              <label className="form-label" htmlFor="password">Password</label>
-              <div className="relative">
-                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="password"
-                  type={showPw ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  className={`input pl-9 pr-10 ${errors.password ? 'input-error' : ''}`}
-                  {...register('password')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPw(!showPw)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
-                  aria-label={showPw ? 'Hide password' : 'Show password'}
-                >
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-              {errors.password && (
-                <p className="form-error"><AlertCircle size={13} />{errors.password.message}</p>
-              )}
-              <div className="flex justify-end">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <Input
+              label="Email Address"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              leftIcon={Mail}
+              error={errors.email?.message}
+              {...register('email')}
+            />
+
+            <div>
+              <Input
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                leftIcon={Lock}
+                error={errors.password?.message}
+                {...register('password')}
+              />
+              <div className="flex justify-end pt-1.5">
                 <Link
                   to={ROUTES.CUSTOMER_FORGOT}
-                  className="text-xs text-slate-400 hover:text-brand-400 transition-colors mt-1"
+                  className="text-xs text-[#6B8F71] hover:text-[#254336] font-semibold hover:underline"
                 >
                   Forgot password?
                 </Link>
               </div>
             </div>
 
-            <button
-              id="customer-login-submit"
+            <Button
               type="submit"
-              disabled={loading}
-              className="btn btn-primary w-full py-3 text-base"
+              variant="primary"
+              loading={loading}
+              className="w-full h-11 text-sm font-bold mt-2"
             >
-              {loading ? (
-                <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : 'Sign In'}
-            </button>
+              Sign In to Go Grab
+            </Button>
           </form>
 
-          <div className="mt-6 divider">or</div>
-
-          <div className="mt-6 p-4 rounded-xl border border-surface-border text-center space-y-2">
-            <p className="text-sm text-slate-400">Are you a vendor?</p>
-            <Link
-              to={ROUTES.VENDOR_LOGIN}
-              id="go-to-vendor-login"
-              className="btn btn-secondary w-full text-sm"
-            >
-              Vendor Login →
-            </Link>
+          <div className="pt-4 border-t border-[#E2DCCB]/60 text-center space-y-3">
+            <p className="text-xs text-[#6B7A70]">
+              Looking to sell your products?{' '}
+              <Link
+                to={ROUTES.VENDOR_LOGIN}
+                className="text-[#254336] font-bold hover:underline"
+              >
+                Go to Vendor Login
+              </Link>
+            </p>
+            <div>
+              <Link
+                to={ROUTES.CUSTOMER_HOME}
+                className="text-xs font-semibold text-[#6B7A70] hover:text-[#1F2A24]"
+              >
+                ← Continue browsing as guest
+              </Link>
+            </div>
           </div>
         </div>
       </div>

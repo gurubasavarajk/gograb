@@ -1,18 +1,20 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Eye, EyeOff, Mail, Lock, Store, AlertCircle } from 'lucide-react'
+import { Mail, Lock, Store, AlertCircle, QrCode, TrendingUp, ShieldCheck } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { vendorLoginSchema } from '@/lib/validators'
 import { ROUTES } from '@/constants/routes'
 import toast from 'react-hot-toast'
+import GoGrabLogo from '@/components/common/GoGrabLogo'
+import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
+import { Button, Input } from '@/components/ui'
 
 export default function VendorLogin() {
-  const navigate  = useNavigate()
-  const location  = useLocation()
-  const from      = location.state?.from?.pathname ?? ROUTES.VENDOR_DASHBOARD
-  const [showPw, setShowPw] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.state?.from?.pathname ?? ROUTES.VENDOR_DASHBOARD
   const [loading, setLoading] = useState(false)
 
   const { register, handleSubmit, formState: { errors }, setError } = useForm({
@@ -26,7 +28,7 @@ export default function VendorLogin() {
     if (error) {
       setLoading(false)
       if (error.message.includes('Email not confirmed')) {
-        setError('root', { message: 'Please verify your email first.' })
+        setError('root', { message: 'Please verify your email first before logging in.' })
       } else {
         setError('root', { message: 'Incorrect email or password.' })
       }
@@ -57,7 +59,7 @@ export default function VendorLogin() {
       .eq('profile_id', user.id)
       .single()
 
-    toast.success('Welcome back, Vendor! 🏪')
+    toast.success('Welcome back, Seller! 🏪')
 
     if (!vendorData || !vendorData.business_name) {
       navigate(ROUTES.VENDOR_ONBOARDING, { replace: true })
@@ -67,116 +69,157 @@ export default function VendorLogin() {
   }
 
   return (
-    <div className="min-h-screen flex">
-      {/* Left Brand Panel */}
-      <div className="hidden lg:flex flex-1 items-center justify-center p-12 relative overflow-hidden bg-surface-card">
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900" />
-        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-brand-600/10 rounded-full blur-3xl" />
-        <div className="relative z-10 text-white text-center space-y-6 max-w-md">
-          <div className="w-20 h-20 rounded-3xl gradient-brand flex items-center justify-center mx-auto glow-brand-lg">
-            <Store size={40} />
+    <div className="min-h-screen bg-[#F4F1E8] flex font-sans">
+      {/* ── Left Panel (Green Botanical Panel with Vendor Focus) ── */}
+      <div className="hidden lg:flex flex-1 bg-[#254336] text-[#FAF8F2] p-12 lg:p-16 relative flex-col justify-between overflow-hidden select-none">
+        <BotanicalFlourish position="top-right" color="#E8E0CC" opacity={0.3} />
+        <BotanicalFlourish position="bottom-left" color="#6B8F71" opacity={0.25} />
+
+        <div className="relative z-10">
+          <GoGrabLogo variant="vendor" size="lg" light />
+        </div>
+
+        <div className="relative z-10 max-w-md space-y-6">
+          <div className="space-y-3">
+            <span className="text-xs font-semibold tracking-widest text-[#E8E0CC] uppercase">
+              Seller Console
+            </span>
+            <h1 className="font-serif text-4xl sm:text-5xl font-bold text-[#FAF8F2] leading-tight">
+              Manage your store, products, and orders.
+            </h1>
+            <p className="text-sm text-[#E8E0CC]/90 leading-relaxed">
+              Sign in to manage your inventory, dispatch local deliveries, monitor sales performance, and connect with neighborhood shoppers across India.
+            </p>
           </div>
-          <h1 className="font-display text-4xl font-bold">Vendor Portal</h1>
-          <p className="text-slate-300 text-lg">
-            Manage your store, products, and orders all in one place.
-          </p>
-          <div className="grid grid-cols-2 gap-4 pt-4">
-            {['Product Management', 'Order Tracking', 'Earnings Dashboard', 'Auto Vendor ID'].map((f) => (
-              <div key={f} className="glass rounded-xl p-3 text-sm text-slate-300 border border-surface-border">
-                {f}
+
+          <div className="space-y-3.5 pt-4 border-t border-white/15">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[#E8E0CC] mt-0.5">
+                <Store size={16} />
               </div>
-            ))}
+              <div className="text-xs">
+                <p className="font-bold text-[#FAF8F2]">Dedicated Digital Storefront</p>
+                <p className="text-[#E8E0CC]/80 mt-0.5">Your branded storefront link with WhatsApp order button, store hours, and category filters.</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[#E8E0CC] mt-0.5">
+                <QrCode size={16} />
+              </div>
+              <div className="text-xs">
+                <p className="font-bold text-[#FAF8F2]">Countertop QR Standee</p>
+                <p className="text-[#E8E0CC]/80 mt-0.5">Print your personalized Go Grab QR standee for in-store walkthrough orders.</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[#E8E0CC] mt-0.5">
+                <TrendingUp size={16} />
+              </div>
+              <div className="text-xs">
+                <p className="font-bold text-[#FAF8F2]">Inventory & Demand Insights</p>
+                <p className="text-[#E8E0CC]/80 mt-0.5">Track Ready Stock, Limited Capacity, and Made-to-Order fulfillment modes.</p>
+              </div>
+            </div>
           </div>
+        </div>
+
+        <div className="relative z-10 text-xs text-[#E8E0CC]/75">
+          <p>© 2026 Go Grab • Empowering Small Local Enterprises</p>
         </div>
       </div>
 
-      {/* Right Form Panel */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
-        <div className="w-full max-w-md animate-fade-in">
-          <div className="lg:hidden flex items-center gap-2 mb-8">
-            <div className="w-10 h-10 rounded-xl gradient-brand flex items-center justify-center">
-              <Store size={20} className="text-white" />
-            </div>
-            <span className="font-display font-bold text-2xl gradient-text">GoGrab Vendor</span>
+      {/* ── Right Panel (Form Card) ────────────────────────────── */}
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-12 relative overflow-hidden">
+        <BotanicalFlourish position="top-left" opacity={0.2} className="lg:hidden" />
+
+        <div className="w-full max-w-md bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl p-6 sm:p-10 shadow-soft animate-fade-in relative z-10 space-y-6">
+          <div className="lg:hidden flex justify-center pb-2">
+            <GoGrabLogo variant="vendor" size="md" />
           </div>
 
-          <div className="mb-8">
-            <h2 className="font-display text-3xl font-bold">Vendor Login</h2>
-            <p className="text-slate-400 mt-2">
-              New vendor?{' '}
-              <Link to={ROUTES.VENDOR_SIGNUP} className="text-brand-400 hover:text-brand-300 font-medium">
+          <div className="space-y-1">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">
+              Vendor Sign In
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B7A70]">
+              New seller on Go Grab?{' '}
+              <Link
+                to={ROUTES.VENDOR_SIGNUP}
+                className="text-[#254336] font-bold hover:underline"
+              >
                 Register your store
               </Link>
             </p>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-            {errors.root && (
-              <div className="flex items-center gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
-                <AlertCircle size={18} className="flex-shrink-0" />
-                {errors.root.message}
-              </div>
-            )}
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="vendor-email">Business Email</label>
-              <div className="relative">
-                <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="vendor-email"
-                  type="email"
-                  placeholder="business@example.com"
-                  className={`input pl-9 ${errors.email ? 'input-error' : ''}`}
-                  {...register('email')}
-                />
-              </div>
-              {errors.email && <p className="form-error"><AlertCircle size={13} />{errors.email.message}</p>}
+          {errors.root && (
+            <div className="p-3 rounded-xl bg-[#F78B83]/15 border border-[#F78B83]/30 text-[#C53030] text-xs font-semibold flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0" />
+              <span>{errors.root.message}</span>
             </div>
+          )}
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="vendor-password">Password</label>
-              <div className="relative">
-                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="vendor-password"
-                  type={showPw ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  className={`input pl-9 pr-10 ${errors.password ? 'input-error' : ''}`}
-                  {...register('password')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPw(!showPw)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <Input
+              label="Seller Email"
+              type="email"
+              autoComplete="email"
+              placeholder="store@example.com"
+              leftIcon={Mail}
+              error={errors.email?.message}
+              {...register('email')}
+            />
+
+            <div>
+              <Input
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                leftIcon={Lock}
+                error={errors.password?.message}
+                {...register('password')}
+              />
+              <div className="flex justify-end pt-1.5">
+                <Link
+                  to={ROUTES.VENDOR_FORGOT}
+                  className="text-xs text-[#6B8F71] hover:text-[#254336] font-semibold hover:underline"
                 >
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-              {errors.password && <p className="form-error"><AlertCircle size={13} />{errors.password.message}</p>}
-              <div className="flex justify-end">
-                <Link to={ROUTES.VENDOR_FORGOT} className="text-xs text-slate-400 hover:text-brand-400 mt-1">
                   Forgot password?
                 </Link>
               </div>
             </div>
 
-            <button
-              id="vendor-login-submit"
+            <Button
               type="submit"
-              disabled={loading}
-              className="btn btn-primary w-full py-3 text-base"
+              variant="primary"
+              loading={loading}
+              className="w-full h-11 text-sm font-bold mt-2"
             >
-              {loading ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Sign In to Vendor Portal'}
-            </button>
+              Sign In to Seller Console
+            </Button>
           </form>
 
-          <div className="mt-6 divider">or</div>
-          <div className="mt-6 p-4 rounded-xl border border-surface-border text-center space-y-2">
-            <p className="text-sm text-slate-400">Shopping on GoGrab?</p>
-            <Link to={ROUTES.CUSTOMER_LOGIN} id="go-to-customer-login" className="btn btn-secondary w-full text-sm">
-              Customer Login →
-            </Link>
+          <div className="pt-4 border-t border-[#E2DCCB]/60 text-center space-y-3">
+            <p className="text-xs text-[#6B7A70]">
+              Shopping on Go Grab?{' '}
+              <Link
+                to={ROUTES.CUSTOMER_LOGIN}
+                className="text-[#254336] font-bold hover:underline"
+              >
+                Go to Customer Login
+              </Link>
+            </p>
+            <div>
+              <Link
+                to={ROUTES.CUSTOMER_HOME}
+                className="text-xs font-semibold text-[#6B7A70] hover:text-[#1F2A24]"
+              >
+                ← Return to marketplace
+              </Link>
+            </div>
           </div>
         </div>
       </div>

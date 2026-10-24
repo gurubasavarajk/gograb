@@ -46,13 +46,13 @@
 
 ---
 
-## Phase 2: Splash, Role Selection, Auth & Onboarding
-- [ ] Full-screen Splash screen (forest green, cream pin-leaf draw-in, Playfair wordmark, tagline)
-- [ ] Role Selection Screen (`/`) (cream canvas, botanical corner leaves, Customer vs Vendor cards)
-- [ ] Customer Login & Signup (`/customer/login`, `/customer/signup`) (two-column desktop, green botanical panel)
-- [ ] Vendor Login & Signup (`/vendor/login`, `/vendor/signup`) (two-column desktop with vendor benefits)
-- [ ] Forgot & Reset Password pages
-- [ ] Vendor Onboarding Wizard (`/vendor/onboarding`) (step progress bar, store identity, fulfillment, QR standee)
+## Phase 2: Splash, Role Selection, Auth & Onboarding (COMPLETED)
+- [x] Full-screen Splash screen (forest green, cream pin-leaf draw-in, Playfair wordmark, tagline)
+- [x] Role Selection Screen (`/`) (cream canvas, botanical corner leaves, Customer vs Vendor cards)
+- [x] Customer Login & Signup (`/customer/login`, `/customer/signup`) (two-column desktop, green botanical panel)
+- [x] Vendor Login & Signup (`/vendor/login`, `/vendor/signup`) (two-column desktop with vendor benefits)
+- [x] Forgot & Reset Password pages
+- [x] Vendor Onboarding Wizard (`/vendor/onboarding`) (step progress bar, store identity, fulfillment, QR standee)
 
 ---
 
