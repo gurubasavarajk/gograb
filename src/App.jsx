@@ -40,11 +40,16 @@ const SavedAddresses  = lazy(() => import('@/pages/customer/SavedAddresses'))
 const CustomerDash    = lazy(() => import('@/pages/customer/Dashboard'))
 
 // Vendor pages
-const VendorDashboard = lazy(() => import('@/pages/vendor/Dashboard'))
-const VendorProducts  = lazy(() => import('@/pages/vendor/Products'))
-const AddProduct      = lazy(() => import('@/pages/vendor/AddProduct'))
-const EditProduct     = lazy(() => import('@/pages/vendor/EditProduct'))
-const VendorOrders    = lazy(() => import('@/pages/vendor/Orders'))
+const VendorDashboard   = lazy(() => import('@/pages/vendor/Dashboard'))
+const StorefrontEditor  = lazy(() => import('@/pages/vendor/StorefrontEditor'))
+const VendorProducts    = lazy(() => import('@/pages/vendor/Products'))
+const AddProduct        = lazy(() => import('@/pages/vendor/AddProduct'))
+const EditProduct       = lazy(() => import('@/pages/vendor/EditProduct'))
+const VendorInventory   = lazy(() => import('@/pages/vendor/Inventory'))
+const VendorOrders      = lazy(() => import('@/pages/vendor/Orders'))
+const VendorAnalytics   = lazy(() => import('@/pages/vendor/VendorAnalytics'))
+const VendorInquiries   = lazy(() => import('@/pages/vendor/Inquiries'))
+const ShopStorefront    = lazy(() => import('@/pages/customer/ShopStorefront'))
 
 // ── Page Loader ───────────────────────────────────────────────
 function PageLoader() {
@@ -95,6 +100,9 @@ export default function App() {
             } />
             <Route path={ROUTES.PRODUCT_DETAIL} element={
               <PublicLayout><ProductDetail /></PublicLayout>
+            } />
+            <Route path={ROUTES.SHOP_STOREFRONT} element={
+              <PublicLayout><ShopStorefront /></PublicLayout>
             } />
 
             {/* ── Customer Auth (Guest-only) ── */}
@@ -173,6 +181,11 @@ export default function App() {
                 <PublicLayout><VendorDashboard /></PublicLayout>
               </ProtectedRoute>
             } />
+            <Route path={ROUTES.VENDOR_STOREFRONT} element={
+              <ProtectedRoute requiredRole="vendor">
+                <PublicLayout><StorefrontEditor /></PublicLayout>
+              </ProtectedRoute>
+            } />
             <Route path={ROUTES.VENDOR_PRODUCTS} element={
               <ProtectedRoute requiredRole="vendor">
                 <PublicLayout><VendorProducts /></PublicLayout>
@@ -188,9 +201,24 @@ export default function App() {
                 <PublicLayout><EditProduct /></PublicLayout>
               </ProtectedRoute>
             } />
+            <Route path={ROUTES.VENDOR_INVENTORY} element={
+              <ProtectedRoute requiredRole="vendor">
+                <PublicLayout><VendorInventory /></PublicLayout>
+              </ProtectedRoute>
+            } />
             <Route path={ROUTES.VENDOR_ORDERS} element={
               <ProtectedRoute requiredRole="vendor">
                 <PublicLayout><VendorOrders /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.VENDOR_ANALYTICS} element={
+              <ProtectedRoute requiredRole="vendor">
+                <PublicLayout><VendorAnalytics /></PublicLayout>
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.VENDOR_INQUIRIES} element={
+              <ProtectedRoute requiredRole="vendor">
+                <PublicLayout><VendorInquiries /></PublicLayout>
               </ProtectedRoute>
             } />
 

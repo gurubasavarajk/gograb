@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/common/Skeleton'
 import SellerAnalytics from '@/components/vendor/SellerAnalytics'
 import ShopkeeperOnboarding from '@/components/vendor/ShopkeeperOnboarding'
 import CouponManager from '@/components/vendor/CouponManager'
+import VendorSidebar from '@/components/layout/VendorSidebar'
 
 export default function VendorDashboard() {
   const { user, profile } = useAuth()
@@ -78,29 +79,38 @@ export default function VendorDashboard() {
   const vendorCode = vendorData?.vendor_id || 'VND-NEW'
 
   return (
-    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 space-y-6">
+    <div className="min-h-screen pb-16 bg-[#F5F6F2] dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-6 space-y-6">
 
         {/* ── Top Bar Header ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E2E5DF] dark:border-white/10">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#254336] dark:text-white">
                 {vendorName}
               </h1>
-              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#DDE5DE] text-[#254336]">
                 {vendorCode}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Multi-Vendor Seller Console & Inventory Management
+            <p className="text-xs text-slate-500 mt-1">
+              Seller Console • Local Storefront & Real-time Orders Management
             </p>
           </div>
 
           <div className="flex items-center gap-3">
+            {vendorData?.slug && (
+              <Link
+                to={`/shop/${vendorData.slug}`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2E5DF] dark:border-white/10 bg-white dark:bg-[#141724] text-xs font-semibold text-[#254336] hover:bg-[#F5F6F2] transition-colors"
+              >
+                <ArrowUpRight size={14} />
+                <span>View Storefront</span>
+              </Link>
+            )}
             <Link
               to={ROUTES.VENDOR_ADD_PRODUCT}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#254336] hover:bg-[#1e362c] text-white font-bold text-xs shadow-sm transition-all"
             >
               <Plus size={16} />
               <span>Add New Product</span>
@@ -109,43 +119,11 @@ export default function VendorDashboard() {
         </div>
 
         {/* ── Vendor Layout with Left Navigation Sidebar ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
           {/* Left Sidebar Navigation (Col 3) */}
           <aside className="lg:col-span-3">
-            <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-1 shadow-xs">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-2">Vendor Portal</p>
-              <Link
-                to={ROUTES.VENDOR_DASHBOARD}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40"
-              >
-                <Store size={15} className="text-emerald-600" />
-                <span>Dashboard</span>
-              </Link>
-              <Link
-                to={ROUTES.VENDOR_PRODUCTS}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
-              >
-                <Package size={15} />
-                <span>Products ({products.length})</span>
-              </Link>
-              <Link
-                to={ROUTES.VENDOR_ORDERS}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
-              >
-                <ClipboardList size={15} />
-                <span>Orders ({orders.length})</span>
-              </Link>
-              <div className="pt-2 border-t border-slate-100 dark:border-white/5">
-                <Link
-                  to={ROUTES.HOME}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-emerald-600"
-                >
-                  <ArrowUpRight size={15} />
-                  <span>View Public Storefront</span>
-                </Link>
-              </div>
-            </div>
+            <VendorSidebar />
           </aside>
 
           {/* Main Dashboard Content (Col 9) */}

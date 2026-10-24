@@ -5,7 +5,8 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
   MapPin, Navigation, Search, Store, Star, Phone, ArrowRight,
-  ShieldCheck, RefreshCw, SlidersHorizontal, ExternalLink
+  ShieldCheck, RefreshCw, SlidersHorizontal, ExternalLink,
+  Clock, Truck, ShoppingBag, Grid, Map as MapIcon, Columns, Filter, X
 } from 'lucide-react'
 import { supabase } from '@/lib/supabaseClient'
 import { ROUTES } from '@/constants/routes'
@@ -35,7 +36,7 @@ const createCustomPin = (isSelected = false) => {
     className: 'custom-leaflet-pin',
     html: `
       <div style="
-        background: ${isSelected ? '#ea580c' : '#059669'};
+        background: ${isSelected ? '#254336' : '#6B8F71'};
         color: white;
         width: 36px;
         height: 36px;
@@ -44,7 +45,7 @@ const createCustomPin = (isSelected = false) => {
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        box-shadow: 0 4px 10px rgba(0,0,0,0.25);
         border: 2px solid white;
       ">
         <span style="transform: rotate(45deg); font-size: 14px; font-weight: bold;">🏪</span>
@@ -67,6 +68,8 @@ function ChangeMapView({ coords }) {
   return null
 }
 
+const CATEGORIES = ['All', 'Kirana & Grocery', 'Boutique & Fashion', 'Handicrafts & Art', 'Bakery & Sweets', 'Organic & Spices']
+
 export default function LocalShops() {
   const [shops, setShops] = useState([])
   const [loading, setLoading] = useState(true)
@@ -77,6 +80,16 @@ export default function LocalShops() {
   const [selectedShop, setSelectedShop] = useState(null)
   const [mapCenter, setMapCenter] = useState([12.9716, 77.5946]) // Default Bangalore
   const [sortBy, setSortBy] = useState('nearest')
+
+  // View mode: 'split' | 'list' | 'map'
+  const [viewMode, setViewMode] = useState('split')
+
+  // Filter state
+  const [filterDelivers, setFilterDelivers] = useState(false)
+  const [filterPickup, setFilterPickup] = useState(false)
+  const [filterMinRating, setFilterMinRating] = useState(null)
+  const [filterMaxDist, setFilterMaxDist] = useState(null)
+  const [selectedCategory, setSelectedCategory] = useState('All')
 
   useEffect(() => {
     fetchShops()
@@ -147,12 +160,36 @@ export default function LocalShops() {
       return { ...shop, distanceKm: dist }
     })
     .filter((shop) => {
-      if (!pincodeQuery) return true
-      const q = pincodeQuery.toLowerCase().trim()
-      const pin = (shop.pincode || shop.address?.pincode || '').toString()
-      const city = (shop.city || shop.address?.city || '').toLowerCase()
-      const name = (shop.business_name || '').toLowerCase()
-      return pin.includes(q) || city.includes(q) || name.includes(q)
+      // Query filter (pincode, city, name)
+      if (pincodeQuery) {
+        const q = pincodeQuery.toLowerCase().trim()
+        const pin = (shop.pincode || shop.address?.pincode || '').toString()
+        const city = (shop.city || shop.address?.city || '').toLowerCase()
+        const name = (shop.business_name || '').toLowerCase()
+        if (!pin.includes(q) && !city.includes(q) && !name.includes(q)) return false
+      }
+
+      // Delivers to me filter
+      if (filterDelivers && !shop.offers_delivery) return false
+
+      // Offers pickup filter
+      if (filterPickup && !shop.offers_pickup) return false
+
+      // Rating filter
+      if (filterMinRating && (shop.rating || 0) < filterMinRating) return false
+
+      // Max distance filter (e.g. 5km)
+      if (filterMaxDist && shop.distanceKm && Number(shop.distanceKm) > filterMaxDist) return false
+
+      // Category filter
+      if (selectedCategory && selectedCategory !== 'All') {
+        const tags = Array.isArray(shop.category_tags) ? shop.category_tags : []
+        const inTags = tags.some((t) => t.toLowerCase().includes(selectedCategory.toLowerCase()))
+        const inDesc = (shop.about || shop.shop_description || '').toLowerCase().includes(selectedCategory.toLowerCase())
+        if (!inTags && !inDesc) return false
+      }
+
+      return true
     })
     .sort((a, b) => {
       if (sortBy === 'nearest') {
@@ -166,48 +203,97 @@ export default function LocalShops() {
       return (a.business_name || '').localeCompare(b.business_name || '')
     })
 
-  return (
-    <div className="min-h-screen pb-16 bg-slate-50 dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 space-y-6">
+  const hasActiveFilters = filterDelivers || filterPickup || filterMinRating || filterMaxDist || selectedCategory !== 'All' || pincodeQuery
 
-        {/* ── Page Header & Hyperlocal Controls ── */}
-        <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-4">
+  const resetFilters = () => {
+    setFilterDelivers(false)
+    setFilterPickup(false)
+    setFilterMinRating(null)
+    setFilterMaxDist(null)
+    setSelectedCategory('All')
+    setPincodeQuery('')
+  }
+
+  return (
+    <div className="min-h-screen pb-16 bg-[#F5F6F2] dark:bg-[#090a0f] text-slate-900 dark:text-slate-100">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+        {/* ── Page Header & Hyperlocal Discovery Box ── */}
+        <div className="bg-white dark:bg-[#141724] border border-[#E2E5DF] dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-xs space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                <span className="p-2 rounded-xl bg-[#DDE5DE] text-[#254336]">
                   <MapPin size={22} />
                 </span>
                 <div>
-                  <h1 className="text-xl sm:text-2xl font-black tracking-tight">Hyperlocal Shop Discovery</h1>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Find and support authentic local neighborhood stores near you
+                  <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#254336] dark:text-white">
+                    Local Business & Shop Directory
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                    Discover and support neighborhood stores, artisans, and boutiques near your pincode
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* "Near Me" GPS Button */}
-            <button
-              onClick={handleNearMe}
-              disabled={locating}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer self-start md:self-auto"
-            >
-              <Navigation size={14} className={locating ? 'animate-spin' : ''} />
-              <span>{locating ? 'Detecting GPS...' : 'Use My Current Location ("Near Me")'}</span>
-            </button>
+            {/* "Near Me" GPS Button & View Mode Toggles */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                onClick={handleNearMe}
+                disabled={locating}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#254336] hover:bg-[#1e362c] disabled:opacity-50 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+              >
+                <Navigation size={14} className={locating ? 'animate-spin' : ''} />
+                <span>{locating ? 'Detecting GPS...' : 'Shops Near Me (GPS)'}</span>
+              </button>
+
+              {/* View Switcher: Split / List / Map */}
+              <div className="flex items-center bg-[#F5F6F2] dark:bg-white/5 border border-[#E2E5DF] dark:border-white/10 rounded-full p-1">
+                <button
+                  onClick={() => setViewMode('split')}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    viewMode === 'split' ? 'bg-[#254336] text-white shadow-xs' : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                  title="Map and List split view"
+                >
+                  <Columns size={13} />
+                  <span className="hidden sm:inline">Split</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    viewMode === 'list' ? 'bg-[#254336] text-white shadow-xs' : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                  title="List only"
+                >
+                  <Grid size={13} />
+                  <span className="hidden sm:inline">List</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('map')}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    viewMode === 'map' ? 'bg-[#254336] text-white shadow-xs' : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                  title="Full map view"
+                >
+                  <MapIcon size={13} />
+                  <span className="hidden sm:inline">Map</span>
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* Search by Pincode or City */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-slate-100 dark:border-white/5">
+          {/* Search by Pincode, City or Name */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-[#E2E5DF] dark:border-white/10">
             <div className="sm:col-span-8 relative">
               <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={pincodeQuery}
                 onChange={(e) => setPincodeQuery(e.target.value)}
-                placeholder="Search shops by Pincode (e.g. 560001), City, or Store Name..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="Search shops by Pincode (e.g. 560001), Area, City, or Store Name..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F5F6F2] dark:bg-white/5 border border-[#E2E5DF] dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#254336]"
               />
               {pincodeQuery && (
                 <button
@@ -220,184 +306,284 @@ export default function LocalShops() {
             </div>
 
             <div className="sm:col-span-4 flex items-center gap-2">
-              <span className="text-xs text-slate-400 whitespace-nowrap">Sort:</span>
+              <span className="text-xs text-slate-500 whitespace-nowrap">Sort:</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="w-full py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                className="w-full py-2.5 px-3 rounded-xl bg-[#F5F6F2] dark:bg-white/5 border border-[#E2E5DF] dark:border-white/10 text-xs font-semibold text-[#254336] focus:outline-none focus:ring-2 focus:ring-[#254336] cursor-pointer"
               >
                 <option value="nearest">Nearest Distance First</option>
-                <option value="rating">Highest Rated</option>
-                <option value="name">Alphabetical (A-Z)</option>
+                <option value="rating">Highest Customer Rating</option>
+                <option value="name">Store Name (A-Z)</option>
               </select>
             </div>
           </div>
-        </div>
 
-        {/* ── Main Layout: Map (Left/Top) + Shop Cards (Right/Bottom) ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Filter Pills: Category, Delivers, Pickup, Rating, Distance */}
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E5DF] dark:border-white/10 text-xs">
+            <span className="text-slate-400 font-semibold flex items-center gap-1 mr-1">
+              <Filter size={12} /> Filters:
+            </span>
 
-          {/* Map View */}
-          <div className="lg:col-span-7 bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl p-4 shadow-xs flex flex-col min-h-[420px] lg:min-h-[560px]">
-            <div className="flex items-center justify-between mb-3 px-1">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Store size={14} className="text-emerald-600" />
-                <span>Interactive Neighborhood Map (OpenStreetMap)</span>
-              </span>
-              <span className="text-[11px] text-slate-400 font-mono">
-                {userLocation ? 'GPS Active' : 'Default View'}
-              </span>
-            </div>
+            {/* Category Dropdown Pill */}
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="py-1.5 px-3 rounded-full border border-[#E2E5DF] bg-[#F5F6F2] text-xs font-medium text-[#254336] cursor-pointer"
+            >
+              {CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
 
-            <div className="flex-1 rounded-xl overflow-hidden relative border border-slate-200 dark:border-white/10">
-              <MapContainer
-                center={mapCenter}
-                zoom={12}
-                scrollWheelZoom={false}
-                style={{ height: '100%', width: '100%', minHeight: '380px' }}
+            {/* Delivers to me toggle */}
+            <button
+              onClick={() => setFilterDelivers(!filterDelivers)}
+              className={`px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                filterDelivers
+                  ? 'bg-[#254336] border-[#254336] text-white'
+                  : 'bg-white border-[#E2E5DF] text-slate-700 hover:bg-[#F5F6F2]'
+              }`}
+            >
+              <Truck size={12} />
+              <span>Delivers to me</span>
+            </button>
+
+            {/* Offers pickup toggle */}
+            <button
+              onClick={() => setFilterPickup(!filterPickup)}
+              className={`px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                filterPickup
+                  ? 'bg-[#254336] border-[#254336] text-white'
+                  : 'bg-white border-[#E2E5DF] text-slate-700 hover:bg-[#F5F6F2]'
+              }`}
+            >
+              <ShoppingBag size={12} />
+              <span>Offers Pickup</span>
+            </button>
+
+            {/* 4★ Rating toggle */}
+            <button
+              onClick={() => setFilterMinRating(filterMinRating === 4 ? null : 4)}
+              className={`px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                filterMinRating === 4
+                  ? 'bg-[#254336] border-[#254336] text-white'
+                  : 'bg-white border-[#E2E5DF] text-slate-700 hover:bg-[#F5F6F2]'
+              }`}
+            >
+              <Star size={11} className="fill-amber-400 stroke-amber-400" />
+              <span>4.0+ Rated</span>
+            </button>
+
+            {/* Within 5 km toggle */}
+            <button
+              onClick={() => setFilterMaxDist(filterMaxDist === 5 ? null : 5)}
+              className={`px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                filterMaxDist === 5
+                  ? 'bg-[#254336] border-[#254336] text-white'
+                  : 'bg-white border-[#E2E5DF] text-slate-700 hover:bg-[#F5F6F2]'
+              }`}
+            >
+              <MapPin size={11} />
+              <span>Within 5 km</span>
+            </button>
+
+            {/* Clear Filters */}
+            {hasActiveFilters && (
+              <button
+                onClick={resetFilters}
+                className="text-xs text-rose-600 hover:underline font-semibold ml-auto flex items-center gap-1 cursor-pointer"
               >
-                <ChangeMapView coords={mapCenter} />
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-
-                {/* Seller Pins */}
-                {processedShops
-                  .filter((s) => s.latitude && s.longitude)
-                  .map((shop) => (
-                    <Marker
-                      key={shop.id}
-                      position={[shop.latitude, shop.longitude]}
-                      icon={createCustomPin(selectedShop?.id === shop.id)}
-                      eventHandlers={{
-                        click: () => {
-                          setSelectedShop(shop)
-                        },
-                      }}
-                    >
-                      <Popup>
-                        <div className="p-1 space-y-1 text-slate-900">
-                          <p className="font-bold text-sm">{shop.business_name}</p>
-                          <p className="text-xs text-slate-600">{shop.address?.city || shop.city || 'Local Store'}</p>
-                          {shop.distanceKm && (
-                            <p className="text-xs font-bold text-emerald-600">{shop.distanceKm} km away</p>
-                          )}
-                          <Link
-                            to={`/?q=${encodeURIComponent(shop.business_name)}`}
-                            className="inline-block mt-1 text-xs font-bold text-blue-600 hover:underline"
-                          >
-                            Browse Products →
-                          </Link>
-                        </div>
-                      </Popup>
-                    </Marker>
-                  ))}
-              </MapContainer>
-            </div>
-          </div>
-
-          {/* Shop Listings List */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Stores Found ({processedShops.length})
-              </h2>
-              {userLocation && (
-                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                  Proximity Sorted
-                </span>
-              )}
-            </div>
-
-            {loading ? (
-              <div className="space-y-3">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="p-4 rounded-xl border border-slate-200 dark:border-white/10 space-y-2">
-                    <Skeleton className="h-5 w-3/4 rounded" />
-                    <Skeleton className="h-3 w-1/2 rounded" />
-                    <Skeleton className="h-4 w-1/3 rounded" />
-                  </div>
-                ))}
-              </div>
-            ) : processedShops.length === 0 ? (
-              <EmptyState
-                icon={Store}
-                title="No local shops in this area yet"
-                description="Zero stores found matching your search. Be the first local merchant to register your shop and start selling to neighborhood customers!"
-                actionLabel="Become a Seller"
-                actionLink={ROUTES.VENDOR_SIGNUP}
-                secondaryLabel="Clear Search"
-                onSecondaryAction={() => setPincodeQuery('')}
-              />
-            ) : (
-              <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
-                {processedShops.map((shop) => {
-                  const isSelected = selectedShop?.id === shop.id
-                  return (
-                    <div
-                      key={shop.id}
-                      onClick={() => {
-                        setSelectedShop(shop)
-                        if (shop.latitude && shop.longitude) {
-                          setMapCenter([shop.latitude, shop.longitude])
-                        }
-                      }}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                        isSelected
-                          ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20 shadow-xs'
-                          : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#141724] hover:border-emerald-300'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                              {shop.business_name}
-                            </h3>
-                            {shop.is_verified && (
-                              <ShieldCheck size={14} className="text-emerald-600 shrink-0" title="Verified Merchant" />
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {shop.address?.city || shop.city || 'Regional Store'} • PIN {shop.address?.pincode || shop.pincode || '—'}
-                          </p>
-                        </div>
-
-                        {shop.distanceKm && (
-                          <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
-                            {shop.distanceKm} km
-                          </span>
-                        )}
-                      </div>
-
-                      {shop.shop_description && (
-                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 line-clamp-2">
-                          {shop.shop_description}
-                        </p>
-                      )}
-
-                      <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 dark:border-white/5">
-                        <div className="flex items-center gap-1 text-xs font-bold text-amber-500">
-                          <Star size={13} className="fill-amber-400" />
-                          <span>{shop.rating || '4.8'}</span>
-                          <span className="text-slate-400 font-normal">({shop.review_count || 18})</span>
-                        </div>
-
-                        <Link
-                          to={`/?q=${encodeURIComponent(shop.business_name)}`}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:text-emerald-700"
-                        >
-                          <span>Explore Catalog</span>
-                          <ArrowRight size={13} />
-                        </Link>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+                <X size={12} />
+                <span>Reset Filters</span>
+              </button>
             )}
           </div>
+        </div>
+
+        {/* ── Main Layout (Split, List Only, or Map Only) ── */}
+        <div className={`grid gap-6 ${viewMode === 'split' ? 'grid-cols-1 lg:grid-cols-12' : 'grid-cols-1'}`}>
+
+          {/* Map View Container */}
+          {(viewMode === 'split' || viewMode === 'map') && (
+            <div className={`${viewMode === 'split' ? 'lg:col-span-7' : 'w-full'} bg-white dark:bg-[#141724] border border-[#E2E5DF] dark:border-white/10 rounded-3xl p-4 shadow-xs flex flex-col min-h-[420px] lg:min-h-[580px]`}>
+              <div className="flex items-center justify-between mb-3 px-1">
+                <span className="text-xs font-bold text-[#254336] dark:text-white flex items-center gap-1.5">
+                  <Store size={14} className="text-[#6B8F71]" />
+                  <span>Interactive Neighborhood Map (OpenStreetMap)</span>
+                </span>
+                <span className="text-[11px] text-slate-400 font-mono">
+                  {userLocation ? 'GPS Proximity Active' : 'Default View'}
+                </span>
+              </div>
+
+              <div className="flex-1 rounded-2xl overflow-hidden relative border border-[#E2E5DF] dark:border-white/10">
+                <MapContainer
+                  center={mapCenter}
+                  zoom={12}
+                  scrollWheelZoom={false}
+                  style={{ height: '100%', width: '100%', minHeight: '380px' }}
+                >
+                  <ChangeMapView coords={mapCenter} />
+                  <TileLayer
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  />
+
+                  {/* Seller Pins */}
+                  {processedShops
+                    .filter((s) => s.latitude && s.longitude)
+                    .map((shop) => (
+                      <Marker
+                        key={shop.id}
+                        position={[shop.latitude, shop.longitude]}
+                        icon={createCustomPin(selectedShop?.id === shop.id)}
+                        eventHandlers={{
+                          click: () => {
+                            setSelectedShop(shop)
+                          },
+                        }}
+                      >
+                        <Popup>
+                          <div className="p-1 space-y-1 text-slate-900 font-sans">
+                            <p className="font-bold text-sm text-[#254336]">{shop.business_name}</p>
+                            <p className="text-xs text-slate-600">{shop.address?.city || shop.city || 'Local Store'}</p>
+                            {shop.distanceKm && (
+                              <p className="text-xs font-bold text-[#6B8F71]">{shop.distanceKm} km away</p>
+                            )}
+                            <Link
+                              to={`/shop/${shop.slug || shop.vendor_id || shop.id}`}
+                              className="inline-block mt-1 text-xs font-bold text-[#254336] underline"
+                            >
+                              Visit Storefront →
+                            </Link>
+                          </div>
+                        </Popup>
+                      </Marker>
+                    ))}
+                </MapContainer>
+              </div>
+            </div>
+          )}
+
+          {/* Shop Listings Container */}
+          {(viewMode === 'split' || viewMode === 'list') && (
+            <div className={`${viewMode === 'split' ? 'lg:col-span-5' : 'w-full'} space-y-4`}>
+              <div className="flex items-center justify-between pb-2 border-b border-[#E2E5DF] dark:border-white/10">
+                <h2 className="text-sm font-bold text-[#254336] dark:text-white">
+                  Stores Found ({processedShops.length})
+                </h2>
+                {userLocation && (
+                  <span className="text-[11px] font-semibold text-[#6B8F71]">
+                    Proximity Sorted
+                  </span>
+                )}
+              </div>
+
+              {loading ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="p-4 rounded-2xl border border-[#E2E5DF] dark:border-white/10 space-y-2 bg-white">
+                      <Skeleton className="h-5 w-3/4 rounded" />
+                      <Skeleton className="h-3 w-1/2 rounded" />
+                      <Skeleton className="h-4 w-1/3 rounded" />
+                    </div>
+                  ))}
+                </div>
+              ) : processedShops.length === 0 ? (
+                <EmptyState
+                  icon={Store}
+                  title="No local shops match your criteria"
+                  description="Zero stores found matching your filters. Try clearing filters or be the first local merchant to create an online storefront here!"
+                  actionLabel="Become a Seller"
+                  actionLink={ROUTES.VENDOR_SIGNUP}
+                  secondaryLabel="Reset Filters"
+                  onSecondaryAction={resetFilters}
+                />
+              ) : (
+                <div className={`space-y-3 ${viewMode === 'split' ? 'max-h-[580px] overflow-y-auto pr-1' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 space-y-0'}`}>
+                  {processedShops.map((shop) => {
+                    const isSelected = selectedShop?.id === shop.id
+                    const shopSlug = shop.slug || shop.vendor_id || shop.id
+                    return (
+                      <div
+                        key={shop.id}
+                        onClick={() => {
+                          setSelectedShop(shop)
+                          if (shop.latitude && shop.longitude) {
+                            setMapCenter([shop.latitude, shop.longitude])
+                          }
+                        }}
+                        className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-[#254336] bg-[#DDE5DE]/30 shadow-xs'
+                            : 'border-[#E2E5DF] dark:border-white/10 bg-white dark:bg-[#141724] hover:border-[#254336]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                                {shop.business_name}
+                              </h3>
+                              {shop.is_verified && (
+                                <ShieldCheck size={14} className="text-[#254336] shrink-0" title="Verified Merchant" />
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {shop.address?.city || shop.city || 'Regional Store'} • PIN {shop.address?.pincode || shop.pincode || '—'}
+                            </p>
+                          </div>
+
+                          {shop.distanceKm && (
+                            <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#DDE5DE] text-[#254336]">
+                              {shop.distanceKm} km
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Capabilities Badges */}
+                        <div className="flex flex-wrap gap-1.5 mt-2.5">
+                          {shop.offers_pickup && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                              Pickup today
+                            </span>
+                          )}
+                          {shop.offers_delivery && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-800">
+                              Delivery available
+                            </span>
+                          )}
+                        </div>
+
+                        {shop.about && (
+                          <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 line-clamp-2">
+                            {shop.about}
+                          </p>
+                        )}
+
+                        <div className="flex items-center justify-between pt-3 mt-3 border-t border-[#E2E5DF] dark:border-white/5">
+                          <div className="flex items-center gap-1 text-xs font-bold text-amber-500">
+                            <Star size={13} className="fill-amber-400" />
+                            <span>{shop.rating || '4.8'}</span>
+                            <span className="text-slate-400 font-normal">({shop.review_count || 18})</span>
+                          </div>
+
+                          <Link
+                            to={`/shop/${shopSlug}`}
+                            className="inline-flex items-center gap-1 text-xs font-bold text-[#254336] bg-[#DDE5DE] hover:bg-[#ced9cf] px-3 py-1.5 rounded-full transition-colors"
+                          >
+                            <span>Visit Storefront</span>
+                            <ArrowRight size={13} />
+                          </Link>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
         </div>
 

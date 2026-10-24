@@ -7,6 +7,8 @@ export function Skeleton({ className = '' }) {
   )
 }
 
+export default Skeleton
+
 export function ProductCardSkeleton() {
   return (
     <div className="bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-xl p-3 flex flex-col h-full shadow-sm">

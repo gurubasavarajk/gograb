@@ -38,9 +38,13 @@ export default function Checkout() {
   const [appliedCoupon, setAppliedCoupon] = useState(null)
   const [discountAmount, setDiscountAmount] = useState(0)
 
+  const [fulfillmentType, setFulfillmentType] = useState('delivery') // 'delivery' | 'pickup'
+  const [deliverySlot, setDeliverySlot] = useState('Today, 4:00 PM - 7:00 PM')
+  const [giftMessage, setGiftMessage] = useState('')
+
   const cartItems = items || []
   const subtotal = totalAmount || 0
-  const deliveryFee = subtotal >= 999 || subtotal === 0 ? 0 : 79
+  const deliveryFee = fulfillmentType === 'pickup' ? 0 : (subtotal >= 999 || subtotal === 0 ? 0 : 49)
   const grandTotal = Math.max(0, subtotal + deliveryFee - discountAmount)
   const pointsEarned = Math.floor(grandTotal / 100)
 
@@ -262,7 +266,65 @@ export default function Checkout() {
 
               {currentStep === 2 && (
                 <div className="p-5 space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {/* Fulfillment Type Selector (matches customer-design.png) */}
+                  <div>
+                    <label className="font-semibold text-xs text-[#18241E] block mb-2">
+                      Choose Fulfillment Method
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div
+                        onClick={() => setFulfillmentType('delivery')}
+                        className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
+                          fulfillmentType === 'delivery'
+                            ? 'border-[#254336] bg-[#E8ECE7]'
+                            : 'border-[#E2E5DF] bg-white hover:border-[#254336]/40'
+                        }`}
+                      >
+                        <Truck className={`w-5 h-5 mt-0.5 ${fulfillmentType === 'delivery' ? 'text-[#254336]' : 'text-[#5E6E65]'}`} />
+                        <div>
+                          <p className="text-xs font-bold text-[#18241E]">Deliver to my address</p>
+                          <p className="text-[11px] text-[#5E6E65]">Delivered by local courier</p>
+                        </div>
+                      </div>
+
+                      <div
+                        onClick={() => setFulfillmentType('pickup')}
+                        className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
+                          fulfillmentType === 'pickup'
+                            ? 'border-[#254336] bg-[#E8ECE7]'
+                            : 'border-[#E2E5DF] bg-white hover:border-[#254336]/40'
+                        }`}
+                      >
+                        <Store className={`w-5 h-5 mt-0.5 ${fulfillmentType === 'pickup' ? 'text-[#254336]' : 'text-[#5E6E65]'}`} />
+                        <div>
+                          <p className="text-xs font-bold text-[#18241E] flex items-center gap-1">
+                            In-Store Pickup <span className="text-[10px] bg-[#254336] text-white px-1.5 py-0.2 rounded-full">FREE</span>
+                          </p>
+                          <p className="text-[11px] text-[#5E6E65]">Pickup available today (Ready in 30m)</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {fulfillmentType === 'delivery' ? (
+                    <>
+                      {/* Delivery Date & Time Slot (matches customer-design.png) */}
+                      <div>
+                        <label className="font-semibold text-xs text-[#18241E] block mb-1">
+                          Delivery Date & Time Slot
+                        </label>
+                        <select
+                          value={deliverySlot}
+                          onChange={(e) => setDeliverySlot(e.target.value)}
+                          className="w-full py-2 px-3 rounded-lg border border-[#E2E5DF] bg-[#F5F6F2] text-xs text-[#18241E] outline-none"
+                        >
+                          <option value="Today, 4:00 PM - 7:00 PM">Today, 4:00 PM - 7:00 PM (Same-Day Delivery)</option>
+                          <option value="Tomorrow, 10:00 AM - 1:00 PM">Tomorrow, 10:00 AM - 1:00 PM (Morning Slot)</option>
+                          <option value="Tomorrow, 4:00 PM - 7:00 PM">Tomorrow, 4:00 PM - 7:00 PM (Evening Slot)</option>
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
                       <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Full Name</label>
                       <input
@@ -312,12 +374,44 @@ export default function Checkout() {
                       />
                     </div>
                   </div>
+                </>
+                  ) : (
+                    /* In-Store Pickup Details */
+                    <div className="bg-[#E8ECE7] border border-[#CBD8CD] rounded-2xl p-4 space-y-2.5">
+                      <div className="flex items-center gap-2 text-[#254336] font-bold text-xs">
+                        <Store className="w-4 h-4" />
+                        <span>Neighborhood Store Counter Collection</span>
+                      </div>
+                      <p className="text-xs text-[#18241E]">
+                        Collect directly from the local shop counter today. Your items will be freshly prepared and held under your name.
+                      </p>
+                      <div className="text-[11px] text-[#5E6E65] space-y-1 pt-1 border-t border-[#CBD8CD]">
+                        <p>📍 Shop Address: <strong>Devaraja Market, Main Artisan Lane</strong></p>
+                        <p>⏱️ Estimated Prep Time: <strong>Ready in 30 mins</strong></p>
+                        <p>💬 You will receive an SMS/WhatsApp notification with your pickup code.</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Add a message / instructions (matches customer-design.png) */}
+                  <div>
+                    <label className="font-semibold text-xs text-[#18241E] block mb-1">
+                      Add a message / special instructions (optional)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={giftMessage}
+                      onChange={(e) => setGiftMessage(e.target.value)}
+                      placeholder="e.g. Special occasion, gift wrap request, doorstep instructions..."
+                      className="w-full py-2 px-3 rounded-lg border border-[#E2E5DF] bg-[#F5F6F2] text-xs text-[#18241E] outline-none"
+                    />
+                  </div>
 
                   <button
                     onClick={() => setCurrentStep(3)}
-                    className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs"
+                    className="btn-primary py-2.5 px-6 text-xs font-bold"
                   >
-                    Deliver Here & Continue
+                    {fulfillmentType === 'pickup' ? 'Confirm Store Pickup & Continue' : 'Deliver Here & Continue'}
                   </button>
                 </div>
               )}

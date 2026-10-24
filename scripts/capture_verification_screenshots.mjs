@@ -160,6 +160,47 @@ async function run() {
   await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_admin_verifications_1440.png'), fullPage: false });
   console.log('Saved screenshot_admin_verifications_1440.png');
 
+  // 14. Public Shop Storefront (/shop/demo-store)
+  console.log('--- 14. Capturing Shop Storefront ---');
+  await page.goto(`${BASE_URL}/shop/mysore-heritage-silks`, { waitUntil: 'networkidle0', timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1600));
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_storefront_1440.png'), fullPage: false });
+  console.log('Saved screenshot_storefront_1440.png');
+
+  await page.setViewport({ width: 375, height: 812 });
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_storefront_375.png'), fullPage: false });
+  console.log('Saved screenshot_storefront_375.png');
+
+  // 15. Vendor Storefront Editor (/vendor/storefront)
+  console.log('--- 15. Capturing Vendor Storefront Editor ---');
+  await loginVendor();
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.goto(`${BASE_URL}/vendor/storefront`, { waitUntil: 'networkidle0', timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1600));
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_storefront_editor_1440.png'), fullPage: false });
+  console.log('Saved screenshot_storefront_editor_1440.png');
+
+  // 16. Vendor Inventory Management (/vendor/inventory)
+  console.log('--- 16. Capturing Vendor Inventory ---');
+  await page.goto(`${BASE_URL}/vendor/inventory`, { waitUntil: 'networkidle0', timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1600));
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_vendor_inventory_1440.png'), fullPage: false });
+  console.log('Saved screenshot_vendor_inventory_1440.png');
+
+  // 17. Vendor Analytics (/vendor/analytics)
+  console.log('--- 17. Capturing Vendor Analytics ---');
+  await page.goto(`${BASE_URL}/vendor/analytics`, { waitUntil: 'networkidle0', timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1600));
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_vendor_analytics_1440.png'), fullPage: false });
+  console.log('Saved screenshot_vendor_analytics_1440.png');
+
+  // 18. Vendor Inquiries (/vendor/inquiries)
+  console.log('--- 18. Capturing Vendor Inquiries ---');
+  await page.goto(`${BASE_URL}/vendor/inquiries`, { waitUntil: 'networkidle0', timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1600));
+  await page.screenshot({ path: path.join(ARTIFACT_DIR, 'screenshot_vendor_inquiries_1440.png'), fullPage: false });
+  console.log('Saved screenshot_vendor_inquiries_1440.png');
+
   console.log('All verification screenshots updated successfully.');
   await browser.close();
 }

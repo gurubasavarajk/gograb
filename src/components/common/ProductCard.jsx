@@ -53,14 +53,21 @@ export default function ProductCard({ product, className = '' }) {
     addToCompare(product)
   }
 
-  const vendorName = product.vendor?.business_name || product.guild || product.vendor_name || 'Verified Vendor'
+  const vendorSlug = product.vendor?.slug || product.vendor?.vendor_id || product.vendor_id || 'shop'
+  const vendorName = product.vendor?.business_name || product.guild || product.vendor_name || 'Local Seller'
   const isVerifiedVendor = product.vendor?.is_verified ?? true
 
   return (
     <div
-      className={`group relative bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col h-full ${className}`}
+      className={`group relative bg-white border border-[#E2E5DF] rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col h-full ${className}`}
     >
       {/* ── Top Floating Action Badges ── */}
+      <div className="absolute top-2.5 left-2.5 z-10">
+        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[#254336] border border-[#E2E5DF] shadow-xs">
+          <Store className="w-2.5 h-2.5 text-[#254336]" /> Local
+        </span>
+      </div>
+
       <div className="absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5">
         <button
           onClick={handleToggleWishlist}
@@ -68,10 +75,10 @@ export default function ProductCard({ product, className = '' }) {
           className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
             isFavorited
               ? 'bg-rose-50 text-rose-500 shadow-xs'
-              : 'bg-white/80 dark:bg-black/40 backdrop-blur-xs text-slate-500 dark:text-slate-300 hover:text-rose-500 hover:bg-white'
+              : 'bg-white/85 backdrop-blur-xs text-[#5E6E65] hover:text-rose-500 hover:bg-white shadow-xs'
           }`}
         >
-          <Heart size={15} className={isFavorited ? 'fill-rose-500 stroke-rose-500' : 'stroke-current'} />
+          <Heart size={14} className={isFavorited ? 'fill-rose-500 stroke-rose-500' : 'stroke-current'} />
         </button>
 
         <button
@@ -80,16 +87,16 @@ export default function ProductCard({ product, className = '' }) {
           title="Compare product"
           className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
             isCompared
-              ? 'bg-emerald-600 text-white shadow-xs'
-              : 'bg-white/80 dark:bg-black/40 backdrop-blur-xs text-slate-500 dark:text-slate-300 hover:text-emerald-600 hover:bg-white'
+              ? 'bg-[#254336] text-white shadow-xs'
+              : 'bg-white/85 backdrop-blur-xs text-[#5E6E65] hover:text-[#254336] hover:bg-white shadow-xs'
           }`}
         >
-          <Scale size={14} />
+          <Scale size={13} />
         </button>
       </div>
 
       {/* ── Product Image (Square 1:1 Aspect Ratio to prevent CLS) ── */}
-      <Link to={`/products/${product.id}`} className="block relative w-full pt-[100%] bg-slate-100 dark:bg-slate-900/60 overflow-hidden">
+      <Link to={`/products/${product.id}`} className="block relative w-full pt-[100%] bg-[#F5F6F2] overflow-hidden">
         <img
           src={primaryImage}
           alt={product.name}
@@ -100,69 +107,71 @@ export default function ProductCard({ product, className = '' }) {
           } ${isOutOfStock ? 'grayscale opacity-75' : ''}`}
         />
         {!imageLoaded && (
-          <div className="absolute inset-0 bg-slate-200 dark:bg-slate-800 animate-pulse" />
+          <div className="absolute inset-0 bg-[#E8ECE7] animate-pulse" />
         )}
 
         {hasDiscount && !isOutOfStock && (
-          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded text-[11px] font-bold tracking-tight bg-emerald-600 text-white shadow-xs">
+          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-tight bg-[#254336] text-white shadow-xs">
             {discountPercent}% OFF
           </span>
         )}
 
         {isOutOfStock && (
-          <span className="absolute inset-x-0 bottom-0 py-1 bg-slate-900/90 text-white text-center text-[10px] font-black uppercase tracking-wider">
+          <span className="absolute inset-x-0 bottom-0 py-1 bg-black/80 text-white text-center text-[10px] font-black uppercase tracking-wider">
             Out of Stock
           </span>
         )}
       </Link>
 
       {/* ── Content Body (equal alignment) ── */}
-      <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between">
+      <div className="p-3.5 flex flex-col flex-1 justify-between">
         <div>
-          {/* Vendor Tag */}
-          <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1 truncate">
-            <Store size={12} className="text-emerald-600 shrink-0" />
+          {/* Vendor Tag with link to public storefront */}
+          <Link
+            to={`/shop/${vendorSlug}`}
+            className="flex items-center gap-1 text-[11px] font-medium text-[#5E6E65] hover:text-[#254336] mb-1 truncate transition-colors"
+          >
             <span className="truncate">{vendorName}</span>
             {isVerifiedVendor && (
-              <ShieldCheck size={12} className="text-emerald-500 shrink-0" title="Verified Seller" />
+              <ShieldCheck size={12} className="text-[#254336] shrink-0" title="Verified Seller" />
             )}
-          </div>
+          </Link>
 
-          {/* Product Title (2 lines clamp) */}
+          {/* Product Title */}
           <Link
             to={`/products/${product.id}`}
             title={product.name}
-            className="block text-sm sm:text-base font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors line-clamp-2 min-h-[2.5rem] leading-snug mb-1.5"
+            className="block text-sm font-semibold text-[#18241E] hover:text-[#254336] transition-colors line-clamp-2 min-h-[2.5rem] leading-snug mb-1.5"
           >
             {product.name}
           </Link>
 
           {/* Rating Badge & Low Stock Warning */}
-          <div className="flex items-center justify-between gap-1.5 mb-2.5">
-            <div className="flex items-center gap-1.5">
-              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-700 text-white text-xs font-bold leading-none">
-                <span>{product.rating ? Number(product.rating).toFixed(1) : '4.5'}</span>
-                <Star size={10} className="fill-white stroke-white" />
-              </div>
-              <span className="text-xs text-slate-400">({product.review_count || product.reviews_count || 12})</span>
+          <div className="flex items-center justify-between gap-1.5 mb-2">
+            <div className="flex items-center gap-1">
+              <span className="text-xs font-bold text-[#E5A852] flex items-center gap-0.5">
+                <Star size={11} className="fill-current" />
+                {product.rating ? Number(product.rating).toFixed(1) : '4.8'}
+              </span>
+              <span className="text-[11px] text-[#5E6E65]">({product.review_count || product.reviews_count || 12})</span>
             </div>
 
             {isLowStock && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700">
                 <AlertCircle size={10} /> {product.stock} left
               </span>
             )}
           </div>
         </div>
 
-        {/* Pricing & Add to Cart */}
-        <div>
-          <div className="flex items-baseline gap-2 mb-3">
-            <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+        {/* Pricing & Quick Add to Cart Button (matches customer-design.png) */}
+        <div className="flex items-center justify-between pt-2 border-t border-[#E2E5DF]">
+          <div>
+            <div className="text-base font-bold font-serif text-[#18241E]">
               {formatPrice(product.price)}
-            </span>
+            </div>
             {hasDiscount && (
-              <span className="text-xs text-slate-400 line-through">
+              <span className="text-[11px] text-[#5E6E65] line-through block -mt-1">
                 {formatPrice(product.original_price)}
               </span>
             )}
@@ -171,16 +180,14 @@ export default function ProductCard({ product, className = '' }) {
           <button
             onClick={handleAddToCart}
             disabled={isAdding || isOutOfStock}
-            className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-white text-sm font-semibold transition-all shadow-xs cursor-pointer ${
+            title={isOutOfStock ? 'Sold Out' : 'Add to Cart'}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
               isOutOfStock
-                ? 'bg-slate-300 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
-                : 'bg-orange-600 hover:bg-orange-700 active:bg-orange-800 hover:shadow'
+                ? 'bg-[#E2E5DF] text-[#5E6E65] cursor-not-allowed'
+                : 'bg-[#254336] text-white hover:bg-[#1B3127] active:scale-95 shadow-xs'
             }`}
           >
             <ShoppingCart size={15} />
-            <span>
-              {isOutOfStock ? 'Sold Out' : isAdding ? 'Adding...' : 'Add to Cart'}
-            </span>
           </button>
         </div>
       </div>
