@@ -5,12 +5,18 @@ import { useAuth } from '@/context/AuthContext'
 const GUEST_CART_KEY = 'gograb_guest_cart'
 
 export function useCart() {
-  const { user, isCustomer } = useAuth()
+  const { user, isCustomer, isVendor } = useAuth()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
 
   // 1. Fetch cart: database if customer, localStorage if guest
   const fetchCart = useCallback(async () => {
+    // If vendor, cart is empty
+    if (isVendor) {
+      setItems([])
+      return
+    }
+
     // Guest cart flow
     if (!user || !isCustomer) {
       try {
@@ -66,8 +72,15 @@ export function useCart() {
     fetchCart()
   }, [fetchCart])
 
-  // 2. Add to cart (Guest or Logged in)
+  // 2. Add to cart (Guest or Logged in customer only)
   const addToCart = async (productId, quantity = 1, productData = null) => {
+    // Explicitly reject vendor accounts
+    if (isVendor) {
+      const err = new Error('Vendor accounts cannot place orders.')
+      err.status = 403
+      return { error: err }
+    }
+
     // Guest flow
     if (!user || !isCustomer) {
       try {

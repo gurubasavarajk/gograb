@@ -5,11 +5,13 @@ import { formatPrice } from '@/utils/format'
 import { useCart } from '@/hooks/useCart'
 import { useWishlist } from '@/hooks/useWishlist'
 import { useCompare } from '@/context/CompareContext'
+import { useAuth } from '@/context/AuthContext'
 import ImagePlaceholder from '@/components/common/ImagePlaceholder'
 import RatingStars from '@/components/ui/RatingStars'
 import StatusBadge from '@/components/ui/StatusBadge'
 
 export default function ProductCard({ product, className = '' }) {
+  const { isVendor } = useAuth()
   const { addToCart } = useCart()
   const { addToWishlist, isInWishlist } = useWishlist()
   const { addToCompare, isInCompare } = useCompare()
@@ -37,7 +39,7 @@ export default function ProductCard({ product, className = '' }) {
   const handleAddToCart = async (e) => {
     e.preventDefault()
     e.stopPropagation()
-    if (isOutOfStock) return
+    if (isOutOfStock || isVendor) return
     setIsAdding(true)
     try {
       await addToCart(product.id, 1)
@@ -49,6 +51,7 @@ export default function ProductCard({ product, className = '' }) {
   const handleToggleWishlist = (e) => {
     e.preventDefault()
     e.stopPropagation()
+    if (isVendor) return
     addToWishlist(product)
   }
 
@@ -86,21 +89,23 @@ export default function ProductCard({ product, className = '' }) {
 
       {/* ── Top-Right Action Buttons (Wishlist & Compare) ── */}
       <div className="absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5">
-        <button
-          type="button"
-          onClick={handleToggleWishlist}
-          aria-label={isFavorited ? 'Remove from wishlist' : 'Add to wishlist'}
-          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs ${
-            isFavorited
-              ? 'bg-[#F78B83] text-white shadow-sm'
-              : 'bg-[#FAF8F2]/90 backdrop-blur-xs text-[#6B7A70] hover:text-[#F78B83] hover:bg-white'
-          }`}
-        >
-          <Heart
-            size={14}
-            className={isFavorited ? 'fill-white stroke-white' : 'stroke-current'}
-          />
-        </button>
+        {!isVendor && (
+          <button
+            type="button"
+            onClick={handleToggleWishlist}
+            aria-label={isFavorited ? 'Remove from wishlist' : 'Add to wishlist'}
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs ${
+              isFavorited
+                ? 'bg-[#F78B83] text-white shadow-sm'
+                : 'bg-[#FAF8F2]/90 backdrop-blur-xs text-[#6B7A70] hover:text-[#F78B83] hover:bg-white'
+            }`}
+          >
+            <Heart
+              size={14}
+              className={isFavorited ? 'fill-white stroke-white' : 'stroke-current'}
+            />
+          </button>
+        )}
 
         <button
           type="button"
@@ -186,13 +191,16 @@ export default function ProductCard({ product, className = '' }) {
 
           <button
             type="button"
-            onClick={handleAddToCart}
-            disabled={isOutOfStock || isAdding}
-            aria-label={`Add ${product.name} to cart`}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer shadow-xs ${
-              isOutOfStock
+            onClick={isVendor ? undefined : handleAddToCart}
+            disabled={isOutOfStock || isAdding || isVendor}
+            title={isVendor ? 'Switch to a customer account to buy.' : `Add ${product.name} to cart`}
+            aria-label={isVendor ? 'Switch to a customer account to buy.' : `Add ${product.name} to cart`}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all shadow-xs ${
+              isVendor
+                ? 'bg-stone-200 text-stone-400 cursor-not-allowed opacity-60'
+                : isOutOfStock
                 ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                : 'bg-[#254336] text-white hover:bg-[#1D362B] hover:scale-105 active:scale-95'
+                : 'bg-[#254336] text-white hover:bg-[#1D362B] hover:scale-105 active:scale-95 cursor-pointer'
             }`}
           >
             <ShoppingBag size={16} />

@@ -190,25 +190,59 @@ export default function Navbar() {
               <span>Switch Role</span>
             </Link>
 
-            {/* Wishlist Icon */}
-            <Link to={ROUTES.WISHLIST}>
-              <IconButton
-                icon={Heart}
-                label="Wishlist"
-                badge={wishlistCount > 0 ? wishlistCount : null}
-              />
-            </Link>
+            {/* Role-Specific Header Navigation or Cart/Wishlist */}
+            {isVendor ? (
+              <div className="flex items-center gap-2 sm:gap-3">
+                <Link
+                  to={ROUTES.VENDOR_DASHBOARD}
+                  className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-[#254336] bg-[#E8E0CC]/70 hover:bg-[#E8E0CC] transition-colors border border-[#D9CEB2]"
+                >
+                  <Store size={14} />
+                  <span>Dashboard</span>
+                </Link>
+                <Link
+                  to={ROUTES.VENDOR_PRODUCTS}
+                  className="hidden lg:inline-flex items-center gap-1 text-xs font-semibold text-[#6B7A70] hover:text-[#254336] transition-colors px-2 py-1"
+                >
+                  <Package size={13} />
+                  <span>Products</span>
+                </Link>
+                <Link
+                  to={ROUTES.VENDOR_ORDERS}
+                  className="hidden lg:inline-flex items-center gap-1 text-xs font-semibold text-[#6B7A70] hover:text-[#254336] transition-colors px-2 py-1"
+                >
+                  <span>Orders</span>
+                </Link>
+                <Link
+                  to={ROUTES.VENDOR_STOREFRONT}
+                  className="hidden xl:inline-flex items-center gap-1 text-xs font-semibold text-[#6B8F71] hover:text-[#254336] transition-colors px-2 py-1"
+                >
+                  <span>View My Store</span>
+                </Link>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                {/* Wishlist Icon */}
+                <Link to={ROUTES.WISHLIST}>
+                  <IconButton
+                    icon={Heart}
+                    label="Wishlist"
+                    badge={wishlistCount > 0 ? wishlistCount : null}
+                  />
+                </Link>
 
-            {/* Cart Icon */}
-            <Link to={ROUTES.CART}>
-              <IconButton
-                icon={ShoppingBag}
-                label="Shopping Cart"
-                badge={cartCount > 0 ? cartCount : null}
-              />
-            </Link>
+                {/* Cart Icon */}
+                <Link to={ROUTES.CART}>
+                  <IconButton
+                    icon={ShoppingBag}
+                    label="Shopping Cart"
+                    badge={cartCount > 0 ? cartCount : null}
+                  />
+                </Link>
+              </div>
+            )}
 
-            {/* Account / Auth */}
+            {/* Account / Auth Dropdown */}
             {user ? (
               <div className="relative">
                 <button
@@ -227,34 +261,80 @@ export default function Navbar() {
                     className="absolute right-0 mt-2 w-56 bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl shadow-lift p-2 z-50 animate-slide-up"
                     onMouseLeave={() => setAccountDropOpen(false)}
                   >
-                    <div className="p-2 border-b border-[#E2DCCB]/60 mb-1">
-                      <p className="text-xs font-bold text-[#1F2A24] truncate">{profile?.full_name || 'Customer'}</p>
-                      <p className="text-[11px] text-[#6B7A70] truncate">{user.email}</p>
-                    </div>
+                    {isVendor ? (
+                      <>
+                        <div className="p-2 border-b border-[#E2DCCB]/60 mb-1">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-bold text-[#1F2A24] truncate">{profile?.full_name || 'Seller'}</p>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#254336] text-white">Vendor</span>
+                          </div>
+                          <p className="text-[11px] text-[#6B7A70] truncate mt-0.5">{user.email}</p>
+                        </div>
 
-                    <Link
-                      to={ROUTES.CUSTOMER_DASHBOARD}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
-                    >
-                      <User size={14} />
-                      <span>My Profile</span>
-                    </Link>
+                        <Link
+                          to={ROUTES.VENDOR_DASHBOARD}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
+                        >
+                          <Store size={14} />
+                          <span>Seller Dashboard</span>
+                        </Link>
 
-                    <Link
-                      to={ROUTES.ORDER_HISTORY}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
-                    >
-                      <Package size={14} />
-                      <span>My Orders</span>
-                    </Link>
+                        <Link
+                          to={ROUTES.VENDOR_PRODUCTS}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
+                        >
+                          <Package size={14} />
+                          <span>Manage Products</span>
+                        </Link>
 
-                    <Link
-                      to={ROUTES.WISHLIST}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
-                    >
-                      <Heart size={14} />
-                      <span>Wishlist ({wishlistCount})</span>
-                    </Link>
+                        <Link
+                          to={ROUTES.VENDOR_ORDERS}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
+                        >
+                          <ShoppingBag size={14} />
+                          <span>Store Orders</span>
+                        </Link>
+
+                        <Link
+                          to={ROUTES.VENDOR_STOREFRONT}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
+                        >
+                          <Store size={14} />
+                          <span>Storefront Editor</span>
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        <div className="p-2 border-b border-[#E2DCCB]/60 mb-1">
+                          <p className="text-xs font-bold text-[#1F2A24] truncate">{profile?.full_name || 'Customer'}</p>
+                          <p className="text-[11px] text-[#6B7A70] truncate mt-0.5">{user.email}</p>
+                        </div>
+
+                        <Link
+                          to={ROUTES.CUSTOMER_DASHBOARD}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
+                        >
+                          <User size={14} />
+                          <span>My Profile</span>
+                        </Link>
+
+                        <Link
+                          to={ROUTES.ORDER_HISTORY}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
+                        >
+                          <Package size={14} />
+                          <span>My Orders</span>
+                        </Link>
+
+                        <Link
+                          to={ROUTES.WISHLIST}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50 hover:text-[#254336]"
+                        >
+                          <Heart size={14} />
+                          <span>Wishlist ({wishlistCount})</span>
+                        </Link>
+                      </>
+                    )}
 
                     <div className="border-t border-[#E2DCCB]/60 mt-1 pt-1">
                       <button

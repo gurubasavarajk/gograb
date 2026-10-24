@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, Navigate } from 'react-router-dom'
 import {
   ShoppingBag, Trash2, Heart, ArrowRight, ShieldCheck,
   Truck, ArrowLeft, Tag, Check, Sparkles, MapPin, Calendar, Clock, Lock
@@ -17,7 +17,11 @@ import { Skeleton } from '@/components/common/Skeleton'
 import toast from 'react-hot-toast'
 
 export default function Cart() {
-  const { user, isCustomer } = useAuth()
+  const { user, isCustomer, isVendor } = useAuth()
+
+  if (isVendor) {
+    return <Navigate to={ROUTES.ACCESS_DENIED} state={{ requiredRole: 'customer' }} replace />
+  }
   const { items, itemCount, totalAmount, updateQuantity, removeFromCart, clearCart, loading } = useCart()
   const { addToWishlist } = useWishlist()
   const navigate = useNavigate()

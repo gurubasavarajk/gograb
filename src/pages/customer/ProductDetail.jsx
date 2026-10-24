@@ -25,7 +25,7 @@ import toast from 'react-hot-toast'
 export default function ProductDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, isVendor } = useAuth()
   const { addToCart } = useCart()
   const { addToWishlist, isInWishlist } = useWishlist()
   const { addToCompare, isInCompare } = useCompare()
@@ -552,32 +552,49 @@ export default function ProductDetail() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleAddToCart}
-                  disabled={isOutOfStock || isAdding}
-                  className="flex-1 py-3.5 px-6 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-bold text-sm transition-all shadow-soft hover:shadow-lift flex items-center justify-center gap-2 cursor-pointer disabled:bg-stone-300 disabled:cursor-not-allowed"
-                >
-                  <ShoppingBag size={18} />
-                  <span>{isAdding ? 'Adding...' : isOutOfStock ? 'Out of Stock' : 'Add to Cart'}</span>
-                </button>
+              <div className="flex flex-col gap-2.5">
+                {isVendor && (
+                  <p className="text-xs text-[#C53030] font-semibold bg-[#F78B83]/15 border border-[#F78B83]/30 px-3.5 py-2 rounded-xl">
+                    ⚠️ Switch to a customer account to purchase products or add items to cart.
+                  </p>
+                )}
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={isVendor ? undefined : handleAddToCart}
+                    disabled={isOutOfStock || isAdding || isVendor}
+                    title={isVendor ? 'Switch to a customer account to buy.' : undefined}
+                    className="flex-1 py-3.5 px-6 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-bold text-sm transition-all shadow-soft hover:shadow-lift flex items-center justify-center gap-2 cursor-pointer disabled:bg-stone-300 disabled:cursor-not-allowed"
+                  >
+                    <ShoppingBag size={18} />
+                    <span>
+                      {isVendor
+                        ? 'Switch to a customer account to buy'
+                        : isAdding
+                        ? 'Adding...'
+                        : isOutOfStock
+                        ? 'Out of Stock'
+                        : 'Add to Cart'}
+                    </span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={handleToggleWishlist}
-                  aria-label="Add to wishlist"
-                  className={`w-12 h-12 rounded-xl border border-[#E2DCCB] flex items-center justify-center transition-all cursor-pointer shadow-xs ${
-                    isFavorited
-                      ? 'bg-[#F78B83] text-white border-[#F78B83]'
-                      : 'bg-[#FAF8F2] text-[#6B7A70] hover:text-[#F78B83]'
-                  }`}
-                >
-                  <Heart size={20} className={isFavorited ? 'fill-white stroke-white' : 'stroke-current'} />
-                </button>
+                  {!isVendor && (
+                    <button
+                      type="button"
+                      onClick={handleToggleWishlist}
+                      aria-label="Add to wishlist"
+                      className={`w-12 h-12 rounded-xl border border-[#E2DCCB] flex items-center justify-center transition-all cursor-pointer shadow-xs ${
+                        isFavorited
+                          ? 'bg-[#F78B83] text-white border-[#F78B83]'
+                          : 'bg-[#FAF8F2] text-[#6B7A70] hover:text-[#F78B83]'
+                      }`}
+                    >
+                      <Heart size={20} className={isFavorited ? 'fill-white stroke-white' : 'stroke-current'} />
+                    </button>
+                  )}
 
-                <button
-                  type="button"
+                  <button
+                    type="button"
                   onClick={handleToggleCompare}
                   aria-label="Compare product"
                   className={`w-12 h-12 rounded-xl border border-[#E2DCCB] flex items-center justify-center transition-all cursor-pointer shadow-xs ${
@@ -589,6 +606,7 @@ export default function ProductDetail() {
                   <Scale size={18} />
                 </button>
               </div>
+            </div>
 
               {/* Direct WhatsApp / Message Seller Bar */}
               <div className="flex gap-2.5 pt-2">

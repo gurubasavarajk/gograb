@@ -47,6 +47,10 @@ export default function ProductReviews({ productId, vendorId }) {
 
   const handleSubmitReview = async (e) => {
     e.preventDefault()
+    if (!isCustomer) {
+      toast.error('Only customers can review products. Vendor accounts cannot write reviews.')
+      return
+    }
     if (!comment.trim()) {
       toast.error('Please enter review comments')
       return

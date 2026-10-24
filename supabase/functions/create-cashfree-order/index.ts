@@ -67,12 +67,19 @@ serve(async (req) => {
       });
     }
 
-    // 2. Fetch profile info
+    // 2. Fetch profile info and verify role
     const { data: profile } = await supabase
       .from("profiles")
       .select("*")
       .eq("id", user.id)
       .single();
+
+    if (profile?.role !== "customer") {
+      return new Response(JSON.stringify({ error: "Vendor accounts cannot place orders." }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // 3. Verify products and calculate total server-side
     const productIds = items.map((i) => i.product_id);

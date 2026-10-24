@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import {
   ShieldCheck, MapPin, CreditCard, QrCode, CheckCircle2,
   Lock, Truck, ArrowLeft, Building2, Smartphone, Banknote,
@@ -16,7 +16,12 @@ import ImagePlaceholder from '@/components/common/ImagePlaceholder'
 import toast from 'react-hot-toast'
 
 export default function Checkout() {
-  const { user, profile } = useAuth()
+  const { user, profile, isVendor } = useAuth()
+
+  if (isVendor) {
+    return <Navigate to={ROUTES.ACCESS_DENIED} state={{ requiredRole: 'customer' }} replace />
+  }
+
   const { items, totalAmount, clearCart, loading } = useCart()
   const navigate = useNavigate()
   const location = useLocation()
@@ -50,6 +55,11 @@ export default function Checkout() {
   const grandTotal = Math.max(0, subtotal + deliveryFee - discountAmount)
 
   const handlePlaceOrder = async () => {
+    if (isVendor || profile?.role !== 'customer') {
+      toast.error('Vendor accounts cannot place orders.')
+      return
+    }
+
     setIsProcessing(true)
     toast.loading('Contacting Cashfree Secure Gateway & Verifying Signature...', { id: 'order-toast' })
 
