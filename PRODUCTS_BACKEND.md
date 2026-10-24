@@ -219,22 +219,49 @@ All privileged logic executes through `SECURITY DEFINER` stored procedures with 
 
 ---
 
-## 5. Row Level Security (RLS) Matrix
+## 5. Row Level Security (RLS) & Role Separation Matrix
 
-| Table | Public / Guest | Customer | Vendor Owner | Administrator |
+Role enforcement is guaranteed by both RLS policies and PostgreSQL database triggers (`current_user_role() = 'vendor'` or `'customer'`):
+
+| Table / Action | Public / Guest | Customer | Vendor Owner | Administrator |
 | :--- | :--- | :--- | :--- | :--- |
-| `categories` | SELECT (if `is_active = true`) | SELECT (if `is_active = true`) | SELECT (if `is_active = true`) | ALL (INSERT, UPDATE, DELETE) |
-| `platform_settings` | SELECT | SELECT | SELECT | ALL (UPDATE) |
-| `products` | SELECT (if `status = 'active'` & not deleted) | SELECT (if `status = 'active'` & not deleted) | SELECT, INSERT, UPDATE, SOFT-DELETE (where `vendor_id = auth_vendor_id()`) | ALL |
-| `product_images` | SELECT | SELECT | ALL (for own products) | ALL |
-| `product_variants`| SELECT (if parent is active) | SELECT (if parent is active) | ALL (for own products) | ALL |
-| `product_attributes`| SELECT (if parent is active) | SELECT (if parent is active) | ALL (for own products) | ALL |
-| `stock_movements` | None | None | SELECT, INSERT (for own products). Updates/Deletes forbidden. | SELECT |
-| `product_status_history` | None | None | SELECT (for own products) | ALL |
+| `categories` | SELECT | SELECT | SELECT | ALL (INSERT, UPDATE, DELETE) |
+| `products: SELECT` | SELECT (if `status = 'active'` & not deleted) | SELECT (if `status = 'active'` & not deleted) | SELECT (own products, all statuses) | ALL |
+| `products: MUTATE` (INSERT, UPDATE, DELETE) | **DENIED** (HTTP 401/403) | **DENIED** (`guard_customer_cannot_sell`) | ALLOWED (where `vendor_id = auth_vendor_id()`) | ALL |
+| `product_images`, `variants`, `attributes` | SELECT (if product is active) | SELECT (if product is active) | ALL (for own products) | ALL |
+| `stock_movements` | **DENIED** | **DENIED** | SELECT (own movements), INSERT (audit). Updates/Deletes forbidden. | SELECT |
+| `orders: INSERT` | **DENIED** | ALLOWED (own orders only) | **DENIED** (`guard_vendor_cannot_buy`) | SELECT, UPDATE |
+| `reviews: INSERT` | **DENIED** | ALLOWED (own reviews) | **DENIED** (`guard_vendor_cannot_review`) | SELECT, DELETE |
+| `cart / checkout` | Read-only | Full access | **DENIED** (Access Denied / 403) | Full access |
 
 ---
 
-## 6. How to Set the Moderation Flag
+## 6. Vendor Product Editor Form Architecture
+
+Located at `/vendor/products/new` and `/vendor/products/:id/edit`, the product editor provides:
+1. **Dynamic Category Tree**:
+   - Queries `public.categories` table for active hierarchical categories and subcategories.
+   - **Zero-DB Fallback**: If categories table is unpopulated or missing, displays a graceful notice (`Categories are not set up yet in the database. Using default marketplace categories.`) and populates `FIXED_CATEGORIES` and `FALLBACK_SUBCATEGORIES` from code.
+2. **Media Optimization**:
+   - Up to 8 photos, JPG/PNG/WebP, max 5MB.
+   - Client-side Canvas WebP compression with primary thumbnail selector and reordering.
+   - Scoped to `{vendor_user_id}/{product_id}/` storage path.
+   - At least 1 image is mandatory before publishing.
+3. **Fulfillment Modes**:
+   - Ready Stock (quantity & low-stock alerts), Limited Capacity (batch limits & period), Made to Order (lead time days).
+4. **Specification Presets**:
+   - Quick one-click chip addition for standard artisanal specifications: *Material, Colour, Ingredients, Shelf life, Country of Origin, Care instructions, Custom*.
+5. **Autosave & Unsaved Changes Guard**:
+   - Drafts autosave to localStorage every 1.5s.
+   - `beforeunload` warning prevents accidental data loss.
+6. **XSS Text Sanitization**:
+   - Strips HTML tags and malicious `<script>` payloads using `sanitizePlain()` before submission.
+7. **Profile Completion Prerequisite**:
+   - Vendors must complete their onboarding profile (business name and store details) before listings can transition to `active`.
+
+---
+
+## 7. How to Set the Moderation Flag
 
 The marketplace moderation setting controls whether newly published products go straight to storefront or require admin approval:
 
@@ -252,7 +279,7 @@ ON CONFLICT (key) DO UPDATE SET value = 'true'::jsonb, updated_at = now();
 
 ---
 
-## 7. Bulk CSV Catalog Import Format (Up to 200 Rows)
+## 8. Bulk CSV Catalog Import Format (Up to 200 Rows)
 
 Vendors can import up to 200 products per upload from the **Products** page. All items are imported as **Drafts** for safety.
 
@@ -272,7 +299,7 @@ A downloadable template can be generated directly via `downloadCsvTemplate()` in
 
 ---
 
-## 8. Limitations & Production Notes
+## 9. Limitations & Production Notes
 
 1. **Storage Deletion**: When an image record is soft-deleted or removed from the product, the physical storage file should be cleaned up periodically via a Supabase Storage Edge Function or database webhook.
 2. **Order Concurrency**: The `decrement_stock_for_order` function uses PostgreSQL `FOR UPDATE` row-level locks. For ultra-high traffic flash sales (>10,000 requests/sec on a single SKU), inventory reservations should ideally be augmented with a Redis distributed token bucket.

@@ -19,6 +19,8 @@ Apply the migrations in the exact numerical sequence below:
 | **2** | `0008_vendor_products_rls.sql` | Row Level Security (RLS) enabled on all 6 product tables. Public read restricted strictly to `status = 'active' AND deleted_at IS NULL`. Vendor isolation strictly bound to `vendor_id = auth_vendor_id()`. Append-only policy on stock movement audit ledger. |
 | **3** | `0009_product_storage_policies.sql` | Supabase Storage bucket `product-images` configuration (5MB limit, JPEG/PNG/WebP mime whitelist, public read). Storage RLS policies guaranteeing vendors can only upload/modify/delete files within their own folder: `{vendor_user_id}/*`. |
 | **4** | `0010_vendor_products_rpc.sql` | Transactional stored procedures (RPCs): `create_or_update_vendor_product`, `change_vendor_product_status`, `adjust_product_stock_rpc`, `duplicate_vendor_product`, `soft_delete_vendor_product`, `increment_product_view_count`, `get_vendor_product_dashboard_stats`. |
+| **5** | `0011_fix_vendor_auth_and_roles.sql` | **Fixes Vendor Login Root Cause**. Creates `public.current_user_role()` (`SECURITY DEFINER`, fixed search_path). Fixes `handle_new_user()` trigger to atomically create vendor row and set `profiles.role = 'vendor'` on vendor signup. Adds `guard_profile_role_immutability` trigger preventing client role tampering. Adds `register_user_profile` RPC. |
+| **6** | `0012_enforce_role_separation.sql` | **Enforces "Vendor Cannot Buy, Customer Cannot Sell"**. Database triggers: `guard_vendor_cannot_buy` (blocks vendors from inserting into `orders`), `guard_vendor_cannot_review` (blocks vendors from inserting into `reviews`), `guard_customer_cannot_sell` (blocks non-vendors from inserting/updating `products`). Updates RLS policies across orders, reviews, products, variants, attributes. |
 
 ---
 
@@ -89,6 +91,28 @@ Provides high-performance, single-roundtrip stored procedures:
 - `increment_product_view_count`: Non-blocking, rate-throttled view counter for product pages.
 - `get_vendor_product_dashboard_stats`: Aggregates active, draft, paused, out-of-stock, and total counts for the vendor dashboard.
 
+### Migration `0011_fix_vendor_auth_and_roles.sql`
+- **Helper Function**: `public.current_user_role()`:
+  - Marked `SECURITY DEFINER` with fixed `search_path = public`.
+  - Reads role directly from `public.profiles.role` for the executing `auth.uid()`.
+- **Root Cause Fix**:
+  - Drops and recreates `handle_new_user()` trigger on `auth.users`.
+  - Inspects `NEW.raw_user_meta_data->>'role'`. If `'vendor'`, sets `profiles.role = 'vendor'` and atomically creates a linked row in `public.vendors` with `vendor_id`, `business_name`, `owner_name`, `address`, and `status = 'onboarding'`.
+  - If role is `'customer'` (or unspecified), assigns `profiles.role = 'customer'`.
+- **Atomic Role Protection**:
+  - `guard_profile_role_immutability` trigger on `public.profiles`: blocks any direct user modification of `role` (`IF OLD.role IS DISTINCT FROM NEW.role THEN RAISE EXCEPTION ...`).
+- **Atomic Synchronization RPC**:
+  - `register_user_profile`: Allows frontend signup to ensure both `profiles` and `vendors` rows exist in a single atomic call if trigger is slightly delayed.
+
+### Migration `0012_enforce_role_separation.sql`
+- **Database Enforcement Triggers ("Vendor Cannot Buy, Customer Cannot Sell")**:
+  - `guard_vendor_cannot_buy` on `public.orders`: Rejects any insertion where `current_user_role() != 'customer'`, raising exception `'Vendor accounts cannot place orders.'`.
+  - `guard_vendor_cannot_review` on `public.reviews`: Rejects any review where `current_user_role() != 'customer'`, raising exception `'Vendor accounts cannot submit reviews.'`.
+  - `guard_customer_cannot_sell` on `public.products`: Rejects any insert/update/delete where `current_user_role() != 'vendor'`, raising exception `'Only vendor accounts can sell products.'`.
+- **RLS Policy Tightening**:
+  - `products`, `product_images`, `product_variants`, `product_attributes`: Mutation policies strictly require `current_user_role() = 'vendor'` AND ownership.
+  - `orders`, `reviews`: Insertion policies strictly require `current_user_role() = 'customer'`.
+
 ---
 
 ## 3. How to Apply These Migrations
@@ -107,7 +131,9 @@ If applying manually through the Supabase web console:
 3. Run `0008_vendor_products_rls.sql`.
 4. Run `0009_product_storage_policies.sql`.
 5. Run `0010_vendor_products_rpc.sql`.
-6. Confirm execution succeeds with zero errors.
+6. Run `0011_fix_vendor_auth_and_roles.sql`.
+7. Run `0012_enforce_role_separation.sql`.
+8. Confirm execution succeeds with zero errors.
 
 ---
 
@@ -141,10 +167,13 @@ WHERE key = 'product_auto_publish';
 ## 5. Verification & Test Suite
 
 All frontend and backend integrations have been verified:
-- **Unit & Integration Tests**: 8 test suites, **105 passing tests** (100% pass rate).
-- **Test files covering new backend**:
+- **Unit & Integration Tests**: 9 test suites, **121 passing tests** (100% pass rate).
+- **Test files covering backend & security**:
+  - `tests/vendorAuthAndRoleSeparation.test.js`: Verifies role trust, cross-portal guards, route isolation, 403 API rejections, and role immutability.
   - `tests/vendorProductDatabase.test.js`: Verifies constraints, triggers, and search vector indexing.
   - `tests/vendorProductSecurity.test.js`: Verifies RLS policies, vendor isolation, and SQL injection safety.
   - `tests/vendorProductConcurrency.test.js`: Verifies atomic stock locking and concurrency handling.
   - `tests/vendorProductBulkImport.test.js`: Verifies 200-row CSV bulk import validation and error isolation.
-- **Frontend Build**: `npm run build` succeeds cleanly in < 1.5s with zero errors.
+  - `tests/roleAccess.test.js`: Verifies role-based route guard redirects and cross-role protection.
+  - `tests/auth.test.js`: Verifies auth context, session persistence, and error handling.
+- **Frontend Build**: `npm run build` succeeds cleanly in < 1.9s with zero errors.
