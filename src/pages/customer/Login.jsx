@@ -24,7 +24,15 @@ export default function CustomerLogin() {
     setError,
   } = useForm({ resolver: zodResolver(customerLoginSchema) })
 
-  const onSubmit = async ({ email, password }) => {
+  const onInvalid = (formErrors) => {
+    console.warn('Customer login form validation errors:', formErrors)
+    const firstError = Object.values(formErrors)[0]?.message
+    if (firstError) {
+      setError('root', { message: firstError })
+    }
+  }
+
+  const onSubmit = async ({ email: identifier, password }) => {
     setLoading(true)
     try {
       const config = getSupabaseConfigStatus()
@@ -33,18 +41,61 @@ export default function CustomerLogin() {
         return
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      const rawId = (identifier || '').trim()
+      const isEmail = rawId.includes('@')
+      const cleanDigits = rawId.replace(/[\s-]/g, '').replace(/^\+91/, '')
+      const isPhone = /^[6-9]\d{9}$/.test(cleanDigits)
+
+      let authResult
+
+      if (isEmail) {
+        authResult = await supabase.auth.signInWithPassword({
+          email: rawId.toLowerCase(),
+          password,
+        })
+      } else if (isPhone) {
+        const formattedPhone = `+91${cleanDigits}`
+        authResult = await supabase.auth.signInWithPassword({
+          phone: formattedPhone,
+          password,
+        })
+      } else {
+        setError('root', {
+          message: 'Please enter a valid email address or 10-digit mobile number.',
+        })
+        return
+      }
+
+      const { data, error } = authResult
 
       if (error) {
-        if (error.message.includes('Invalid API key') || error.status === 401) {
+        if (
+          error.code === 'phone_provider_disabled' ||
+          error.message?.includes('Phone logins are disabled') ||
+          error.message?.includes('Unsupported phone provider')
+        ) {
           setError('root', {
             message:
-              'Invalid Supabase API key: Check VITE_SUPABASE_ANON_KEY in your .env file (Project Settings → API → anon public key).',
+              'SMS/Phone login is not enabled on this Go Grab project. Please sign in using your registered email address (e.g. you@example.com).',
+          })
+        } else if (error.message.includes('Invalid API key') || error.status === 401) {
+          setError('root', {
+            message:
+              'Invalid Supabase API key: Check VITE_SUPABASE_ANON_KEY in your .env file.',
           })
         } else if (error.message.includes('Email not confirmed')) {
           setError('root', { message: 'Please verify your email address before logging in.' })
         } else if (error.message.includes('Invalid login credentials')) {
-          setError('root', { message: 'Incorrect email or password. Please verify your credentials or create an account.' })
+          if (isPhone) {
+            setError('root', {
+              message:
+                'Mobile number is not registered or password is incorrect. If you registered with email, please sign in with your email address.',
+            })
+          } else {
+            setError('root', {
+              message: 'Incorrect email or password. Please verify your credentials or create an account.',
+            })
+          }
         } else {
           setError('root', { message: error.message || 'Authentication failed. Please try again.' })
         }
@@ -57,9 +108,11 @@ export default function CustomerLogin() {
         .from('profiles')
         .select('role')
         .eq('id', user.id)
-        .single()
+        .maybeSingle()
 
-      if (profile?.role && profile.role !== 'customer') {
+      const userRole = profile?.role || user?.user_metadata?.role
+
+      if (userRole && userRole !== 'customer') {
         await supabase.auth.signOut()
         setError('root', { message: 'This account is a vendor account. Please sign in via Vendor Login.' })
         return
@@ -175,12 +228,12 @@ export default function CustomerLogin() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
             <Input
-              label="Email Address"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
+              label="Email or Mobile Number"
+              type="text"
+              autoComplete="username"
+              placeholder="you@example.com or 10-digit mobile"
               leftIcon={Mail}
               error={errors.email?.message}
               {...register('email')}
@@ -210,6 +263,7 @@ export default function CustomerLogin() {
               type="submit"
               variant="primary"
               loading={loading}
+              disabled={loading}
               className="w-full h-11 text-sm font-bold mt-2"
             >
               Sign In to Go Grab

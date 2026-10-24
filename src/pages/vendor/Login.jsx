@@ -21,7 +21,15 @@ export default function VendorLogin() {
     resolver: zodResolver(vendorLoginSchema),
   })
 
-  const onSubmit = async ({ email, password }) => {
+  const onInvalid = (formErrors) => {
+    console.warn('Vendor login form validation errors:', formErrors)
+    const firstError = Object.values(formErrors)[0]?.message
+    if (firstError) {
+      setError('root', { message: firstError })
+    }
+  }
+
+  const onSubmit = async ({ email: identifier, password }) => {
     setLoading(true)
     try {
       const config = getSupabaseConfigStatus()
@@ -30,18 +38,61 @@ export default function VendorLogin() {
         return
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      const rawId = (identifier || '').trim()
+      const isEmail = rawId.includes('@')
+      const cleanDigits = rawId.replace(/[\s-]/g, '').replace(/^\+91/, '')
+      const isPhone = /^[6-9]\d{9}$/.test(cleanDigits)
+
+      let authResult
+
+      if (isEmail) {
+        authResult = await supabase.auth.signInWithPassword({
+          email: rawId.toLowerCase(),
+          password,
+        })
+      } else if (isPhone) {
+        const formattedPhone = `+91${cleanDigits}`
+        authResult = await supabase.auth.signInWithPassword({
+          phone: formattedPhone,
+          password,
+        })
+      } else {
+        setError('root', {
+          message: 'Please enter a valid seller email address or 10-digit mobile number.',
+        })
+        return
+      }
+
+      const { data, error } = authResult
 
       if (error) {
-        if (error.message.includes('Invalid API key') || error.status === 401) {
+        if (
+          error.code === 'phone_provider_disabled' ||
+          error.message?.includes('Phone logins are disabled') ||
+          error.message?.includes('Unsupported phone provider')
+        ) {
           setError('root', {
             message:
-              'Invalid Supabase API key: Check VITE_SUPABASE_ANON_KEY in your .env file (Project Settings → API → anon public key).',
+              'SMS/Phone login is not enabled on this Go Grab project. Please sign in using your registered seller email address (e.g. store@example.com).',
+          })
+        } else if (error.message.includes('Invalid API key') || error.status === 401) {
+          setError('root', {
+            message:
+              'Invalid Supabase API key: Check VITE_SUPABASE_ANON_KEY in your .env file.',
           })
         } else if (error.message.includes('Email not confirmed')) {
           setError('root', { message: 'Please verify your email address before logging in.' })
         } else if (error.message.includes('Invalid login credentials')) {
-          setError('root', { message: 'Incorrect email or password. Please verify your credentials or create a vendor account.' })
+          if (isPhone) {
+            setError('root', {
+              message:
+                'Mobile number is not registered or password is incorrect. If you registered with email, please sign in with your email address.',
+            })
+          } else {
+            setError('root', {
+              message: 'Incorrect email or password. Please verify your credentials or create a vendor account.',
+            })
+          }
         } else {
           setError('root', { message: error.message || 'Authentication failed. Please try again.' })
         }
@@ -53,9 +104,11 @@ export default function VendorLogin() {
         .from('profiles')
         .select('role')
         .eq('id', user.id)
-        .single()
+        .maybeSingle()
 
-      if (profile?.role && profile.role !== 'vendor') {
+      const userRole = profile?.role || user?.user_metadata?.role
+
+      if (userRole && userRole !== 'vendor') {
         await supabase.auth.signOut()
         setError('root', { message: 'This account is a customer account. Please use Customer Sign In.' })
         return
@@ -65,11 +118,17 @@ export default function VendorLogin() {
       localStorage.setItem('gograb_last_role', 'vendor')
 
       // Check if vendor record is complete; if incomplete send to onboarding first
-      const { data: vendorData } = await supabase
-        .from('vendors')
-        .select('id, business_name')
-        .eq('profile_id', user.id)
-        .single()
+      let vendorData = null
+      try {
+        const { data: vData } = await supabase
+          .from('vendors')
+          .select('id, business_name')
+          .eq('profile_id', user.id)
+          .maybeSingle()
+        vendorData = vData
+      } catch (err) {
+        console.warn('Vendor lookup notice:', err)
+      }
 
       toast.success('Welcome back, Seller! 🏪')
 
@@ -181,12 +240,12 @@ export default function VendorLogin() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
             <Input
-              label="Seller Email"
-              type="email"
-              autoComplete="email"
-              placeholder="store@example.com"
+              label="Seller Email or Mobile Number"
+              type="text"
+              autoComplete="username"
+              placeholder="store@example.com or 10-digit mobile"
               leftIcon={Mail}
               error={errors.email?.message}
               {...register('email')}
@@ -216,6 +275,7 @@ export default function VendorLogin() {
               type="submit"
               variant="primary"
               loading={loading}
+              disabled={loading}
               className="w-full h-11 text-sm font-bold mt-2"
             >
               Sign In to Seller Console

@@ -50,15 +50,26 @@ describe('customerSignupSchema', () => {
     const result = customerSignupSchema.safeParse({ ...valid, confirm_password: 'Different1@' })
     expect(result.success).toBe(false)
   })
+
+  it('accepts customer signup when phone is omitted or empty', () => {
+    expect(customerSignupSchema.safeParse({ ...valid, phone: '' }).success).toBe(true)
+    const { phone: _, ...withoutPhone } = valid
+    expect(customerSignupSchema.safeParse(withoutPhone).success).toBe(true)
+  })
 })
 
 // ── Customer Login ──────────────────────────────────────────────────────────
 describe('customerLoginSchema', () => {
-  it('accepts valid credentials', () => {
+  it('accepts valid credentials with email', () => {
     expect(customerLoginSchema.safeParse({ email: 'amit@example.com', password: 'anything' }).success).toBe(true)
   })
 
-  it('rejects invalid email', () => {
+  it('accepts valid credentials with Indian phone number', () => {
+    expect(customerLoginSchema.safeParse({ email: '9876543210', password: 'anything' }).success).toBe(true)
+    expect(customerLoginSchema.safeParse({ email: '+919876543210', password: 'anything' }).success).toBe(true)
+  })
+
+  it('rejects invalid email or phone', () => {
     expect(customerLoginSchema.safeParse({ email: 'not-email', password: 'pw' }).success).toBe(false)
   })
 

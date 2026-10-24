@@ -24,6 +24,14 @@ export default function CustomerSignup() {
     setError,
   } = useForm({ resolver: zodResolver(customerSignupSchema) })
 
+  const onInvalid = (formErrors) => {
+    console.warn('Customer signup form validation errors:', formErrors)
+    const firstError = Object.values(formErrors)[0]?.message
+    if (firstError) {
+      setError('root', { message: firstError })
+    }
+  }
+
   const onSubmit = async ({ full_name, email, phone, password }) => {
     if (!agreed) {
       setError('root', { message: 'Please accept the Terms of Service to continue.' })
@@ -38,20 +46,26 @@ export default function CustomerSignup() {
         return
       }
 
-      const { error } = await supabase.auth.signUp({
-        email,
+      const cleanPhone = phone && phone.trim() ? phone.trim() : null
+
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
         password,
         options: {
-          data: { full_name, phone, role: 'customer' },
+          data: { full_name: full_name.trim(), phone: cleanPhone, role: 'customer' },
           emailRedirectTo: `${window.location.origin}/customer/login`,
         },
       })
 
       if (error) {
-        if (error.message.includes('Invalid API key') || error.status === 401) {
+        if (error.status === 429 || error.message?.includes('rate limit') || error.code === 'over_email_send_rate_limit') {
+          setError('root', {
+            message: 'Too many signup attempts or email rate limit exceeded. Please wait a few minutes before trying again.',
+          })
+        } else if (error.message.includes('Invalid API key') || error.status === 401) {
           setError('root', {
             message:
-              'Invalid Supabase API key: Check VITE_SUPABASE_ANON_KEY in your .env file (Project Settings → API → anon public key).',
+              'Invalid Supabase API key: Check VITE_SUPABASE_ANON_KEY in your .env file.',
           })
         } else if (error.message.includes('already registered')) {
           setError('email', { message: 'This email is already registered. Please sign in instead.' })
@@ -196,7 +210,7 @@ export default function CustomerSignup() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
             <Input
               label="Full Name"
               type="text"
@@ -231,10 +245,20 @@ export default function CustomerSignup() {
               label="Create Password"
               type="password"
               autoComplete="new-password"
-              placeholder="At least 6 characters"
+              placeholder="At least 8 chars (1 uppercase, 1 number, 1 symbol)"
               leftIcon={Lock}
               error={errors.password?.message}
               {...register('password')}
+            />
+
+            <Input
+              label="Confirm Password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Re-enter your password"
+              leftIcon={Lock}
+              error={errors.confirm_password?.message}
+              {...register('confirm_password')}
             />
 
             <div className="pt-1">
@@ -249,6 +273,7 @@ export default function CustomerSignup() {
               type="submit"
               variant="primary"
               loading={loading}
+              disabled={loading}
               className="w-full h-11 text-sm font-bold mt-2"
             >
               Create Customer Account

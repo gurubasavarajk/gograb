@@ -5,6 +5,12 @@ const phone = z
   .string()
   .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number')
 
+const optionalPhone = z
+  .string()
+  .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number')
+  .optional()
+  .or(z.literal(''))
+
 const password = z
   .string()
   .min(8, 'Password must be at least 8 characters')
@@ -14,14 +20,28 @@ const password = z
 
 const email = z.string().email('Enter a valid email address')
 
+const emailOrPhone = z
+  .string()
+  .min(1, 'Email or mobile number is required')
+  .refine(
+    (val) => {
+      const trimmed = (val || '').trim()
+      const isEmail = z.string().email().safeParse(trimmed).success
+      const digits = trimmed.replace(/[\s-]/g, '').replace(/^\+91/, '')
+      const isPhone = /^[6-9]\d{9}$/.test(digits)
+      return isEmail || isPhone
+    },
+    'Enter a valid email address or 10-digit mobile number'
+  )
+
 // ── Customer Schemas ────────────────────────────────────────────────────────
 export const customerSignupSchema = z
   .object({
     full_name: z.string().min(2, 'Name must be at least 2 characters').max(80),
     email,
-    phone,
+    phone: optionalPhone,
     password,
-    confirm_password: z.string(),
+    confirm_password: z.string().min(1, 'Please confirm your password'),
   })
   .refine((d) => d.password === d.confirm_password, {
     message: 'Passwords do not match',
@@ -29,7 +49,7 @@ export const customerSignupSchema = z
   })
 
 export const customerLoginSchema = z.object({
-  email,
+  email: emailOrPhone,
   password: z.string().min(1, 'Password is required'),
 })
 
@@ -42,7 +62,7 @@ export const vendorSignupSchema = z
     phone,
     address:       z.string().min(10, 'Address is too short').max(300),
     password,
-    confirm_password: z.string(),
+    confirm_password: z.string().min(1, 'Please confirm your password'),
   })
   .refine((d) => d.password === d.confirm_password, {
     message: 'Passwords do not match',
@@ -50,7 +70,7 @@ export const vendorSignupSchema = z
   })
 
 export const vendorLoginSchema = z.object({
-  email,
+  email: emailOrPhone,
   password: z.string().min(1, 'Password is required'),
 })
 

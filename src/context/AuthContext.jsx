@@ -10,16 +10,20 @@ export function AuthProvider({ children }) {
 
   // Fetch profile including role
   const fetchProfile = async (userId) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single()
-    if (error) {
-      console.error('fetchProfile error:', error.message)
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle()
+      if (error) {
+        console.warn('fetchProfile notice:', error.message)
+        return null
+      }
+      return data
+    } catch {
       return null
     }
-    return data
   }
 
   useEffect(() => {
@@ -68,13 +72,15 @@ export function AuthProvider({ children }) {
     setProfile(null)
   }
 
+  const currentRole = profile?.role ?? user?.user_metadata?.role ?? null
+
   const value = {
     user,
     profile,
     loading,
-    role: profile?.role ?? null,
-    isCustomer: profile?.role === 'customer',
-    isVendor:   profile?.role === 'vendor',
+    role: currentRole,
+    isCustomer: currentRole === 'customer',
+    isVendor:   currentRole === 'vendor',
     signOut,
     refreshProfile: async () => {
       if (user) {
