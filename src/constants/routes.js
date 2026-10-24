@@ -37,6 +37,7 @@ export const ROUTES = {
 
   // Common
   ACCESS_DENIED:     '/access-denied',
+  DESIGN_PREVIEW:    '/design-preview',
 
   // Admin
   ADMIN_VERIFICATIONS: '/admin/verifications',

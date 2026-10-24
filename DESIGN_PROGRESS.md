@@ -1,0 +1,119 @@
+# Go Grab — UI/UX Redesign Progress Checklist
+
+**Branch:** `ui-redesign`  
+**Brand Identity:** Go Grab ("Start Local. Shop Across India.")  
+**Design Reference:** `/design-reference/customer-design.png` & `/design-reference/vendor-design.png`  
+**Palette:** Forest Green (`#254336`), Sage Green (`#6B8F71`), Cream (`#E8E0CC`), Page Background (`#F4F1E8`), Card Surface (`#FAF8F2`), Borders (`#E2DCCB`), Coral/Rose (`#F78B83`), Amber (`#D9A467`), Ink Text (`#1F2A24`), Muted Text (`#6B7A70`).  
+**Typography:** `Playfair Display` (Headings, titles, hero) + `Inter` (Body, UI, inputs, numbers).
+
+---
+
+## Phase 1: Tokens, Theme, Fonts, Logo, Master Spec & Component Library (COMPLETED)
+- [x] Self-hosted font imports (`@fontsource/playfair-display`, `@fontsource/inter`)
+- [x] Complete CSS tokens & Tailwind theme update (`tailwind.config.js`, `src/index.css`)
+- [x] Update `design-system/MASTER.md` as source of truth
+- [x] Botanical line-art SVG decorations & placeholders (`BotanicalIllustration.jsx`, `ImagePlaceholder.jsx`)
+- [x] Brand Logo Component (`GoGrabLogo.jsx`) with pin + leaf emblem and Playfair Display wordmark
+- [x] Base UI Components (`src/components/ui/`):
+  - [x] `Button` (primary forest green, secondary outline, ghost, icon variants)
+  - [x] `IconButton` (round, cream background, forest green icon)
+  - [x] `Input` (12px radius, cream/card surface, sage focus ring)
+  - [x] `Select` (styled custom select with chevron)
+  - [x] `Checkbox` & `Radio` & `Toggle`
+  - [x] `Textarea`
+  - [x] `Pill` / `StatusBadge` (Pending, Confirmed, Shipped, Delivered, Cancelled, Low Stock, Made to Order)
+  - [x] `Tabs` with count badges
+  - [x] `SearchBar` (full pill shape with round forest green search button)
+  - [x] `QuantityStepper`
+  - [x] `RatingStars`
+  - [x] `ProductCard` (cream/card surface, botanical placeholder, heart button, cart button, price)
+  - [x] `ShopCard` (banner, logo, seller name, location, delivery badge)
+  - [x] `CategoryCard` (illustrated tile, label, 6 core categories)
+  - [x] `StatCard` (icon chip, label, value, trend badge)
+  - [x] `DataTable` and `OrderRow`
+  - [x] `StepperProgress` (Cart -> Delivery -> Payment -> Confirmation)
+  - [x] `Timeline` (Order timeline tracking)
+  - [x] `Modal` and `Drawer` (slide-over on mobile)
+  - [x] `DropdownMenu`
+  - [x] `Avatar`
+  - [x] `Breadcrumbs`
+  - [x] `Pagination`
+  - [x] `EmptyState` (botanical line-art illustration + warm message + CTA)
+  - [x] `Skeleton` variants (card, grid, table, text, detail)
+  - [x] `DateRangePicker`
+  - [x] Charts (`LineChart`, `DonutChart`, `BarChart` in forest green/sage/cream palette)
+- [x] `/design-preview` page listing all components for visual verification
+
+---
+
+## Phase 2: Splash, Role Selection, Auth & Onboarding
+- [ ] Full-screen Splash screen (forest green, cream pin-leaf draw-in, Playfair wordmark, tagline)
+- [ ] Role Selection Screen (`/`) (cream canvas, botanical corner leaves, Customer vs Vendor cards)
+- [ ] Customer Login & Signup (`/customer/login`, `/customer/signup`) (two-column desktop, green botanical panel)
+- [ ] Vendor Login & Signup (`/vendor/login`, `/vendor/signup`) (two-column desktop with vendor benefits)
+- [ ] Forgot & Reset Password pages
+- [ ] Vendor Onboarding Wizard (`/vendor/onboarding`) (step progress bar, store identity, fulfillment, QR standee)
+
+---
+
+## Phase 3: Customer Shell, Home, Product Listing, Details & Directory
+- [ ] Customer Shell (Sticky cream header with logo + "Local. Together.", nav, pill search, cart badge; botanical footer; mobile bottom tab bar)
+- [ ] Customer Home (`/customer`):
+  - [ ] Large rounded Hero card with soft green-cream gradient, botanical art, Playfair headline
+  - [ ] 4 Feature strips with round sage icon chips
+  - [ ] "Shop by Category" row of 6 large rounded cards + "View All"
+  - [ ] Clean empty states for Popular, New, Recommended, Nearby
+- [ ] Product Listing (`/products`, `/customer` catalog):
+  - [ ] Left filter sidebar (Category radio list, Price ranges, Fulfillment, Location, Verified seller toggle)
+  - [ ] Mobile filter bottom drawer
+  - [ ] Sort dropdown & product grid
+- [ ] Product Detail (`/products/:id`):
+  - [ ] Thumbnail strip + main image with zoom
+  - [ ] Seller chip with avatar and "Local Seller" tag
+  - [ ] Price, short description, 3 icon info rows (Fulfilment, Delivery radius, Pickup)
+  - [ ] Quantity stepper, primary "Add to Cart", heart button, "You may also like"
+  - [ ] Mobile sticky bottom bar
+- [ ] Local Sellers Directory & Shop Storefront (`/shops`, `/shop/:slug`):
+  - [ ] Shop banner, logo, verification, rating, WhatsApp/Call buttons, tabs
+
+---
+
+## Phase 4: Cart, Checkout, Tracking, Profile, Search, Compare & Errors
+- [ ] Cart Page (`/cart`): 4-step stepper, items with stepper/delete, delivery details card, order summary
+- [ ] Checkout Page (`/checkout`): address selector, delivery date/time, Cashfree payment method cards
+- [ ] Order Tracking Page (`/orders/:id`): timeline, invoice modal, items list, local thank-you card
+- [ ] Profile & Order History (`/customer/dashboard`, `/orders`): left menu, orders list with pills, wishlist
+- [ ] Wishlist Page (`/wishlist`)
+- [ ] Search Results Page (with smart fallback states)
+- [ ] Compare Products Page (`/compare`)
+- [ ] Access Denied (`/access-denied`) & 404 Pages
+
+---
+
+## Phase 5: Vendor Shell, Dashboard, Orders, Products & Product Form
+- [ ] Vendor Shell (darker beige sidebar, logo + "Vendor Portal", active sage tint, top bar with pill search)
+- [ ] Vendor Dashboard (`/vendor/dashboard`):
+  - [ ] Welcome banner with real name & setup checklist
+  - [ ] 4 StatCards (Total Sales, Total Orders, Low Stock, Pending Orders)
+  - [ ] Recent Orders table & "Grow your store" tip card
+- [ ] Orders Management (`/vendor/orders`):
+  - [ ] Status tabs with counts, date picker, search, order rows, status action drawer
+- [ ] Products Management (`/vendor/products`):
+  - [ ] Product cards with stock pills (In Stock, Low Stock, Out of Stock, Made to Order)
+  - [ ] Two-column Add/Edit product form with image gallery and inventory mode selector
+
+---
+
+## Phase 6: Inventory, Analytics, Messages, Reviews & Settings
+- [ ] Inventory Management (`/vendor/inventory`): stock table, adjust modal, movement log timeline
+- [ ] Vendor Analytics (`/vendor/analytics`): KPI cards, Sales Overview line chart, Order Status donut, Top products
+- [ ] Vendor Inquiries / Messages (`/vendor/inquiries`)
+- [ ] Vendor Storefront Editor & Settings (`/vendor/storefront`, `/vendor/settings`)
+
+---
+
+## Phase 7: Polish, Accessibility, Lighthouse & Final Verification
+- [ ] Mobile responsiveness pass (375px, 768px, 1024px, 1440px)
+- [ ] Accessibility pass (4.5:1 contrast, visible focus rings, aria-labels, reduced motion)
+- [ ] Zero database rows audit (clean empty states everywhere, skeleton loaders)
+- [ ] Full test suite execution (`npm test` & `npm run build`)

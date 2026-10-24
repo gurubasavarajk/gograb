@@ -1,5 +1,7 @@
+import React from 'react'
 import { Link } from 'react-router-dom'
 import { PackageOpen, ArrowRight } from 'lucide-react'
+import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
 
 export default function EmptyState({
   icon: Icon = PackageOpen,
@@ -15,50 +17,57 @@ export default function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center text-center p-8 sm:p-12 my-6 bg-white dark:bg-[#141724] border border-slate-200 dark:border-white/10 rounded-2xl shadow-sm ${className}`}
+      className={`relative flex flex-col items-center justify-center text-center p-8 sm:p-14 my-6 bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl shadow-soft overflow-hidden ${className}`}
     >
-      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-5 shadow-sm">
-        <Icon className="w-8 h-8 sm:w-10 sm:h-10 stroke-[1.75]" />
+      {/* Botanical Corner Flourishes */}
+      <BotanicalFlourish position="top-right" opacity={0.3} />
+      <BotanicalFlourish position="bottom-left" opacity={0.2} />
+
+      {/* Illustrated Icon Tile */}
+      <div className="relative w-18 h-18 sm:w-22 sm:h-22 rounded-2xl bg-[#E8E0CC]/50 border border-[#E2DCCB] flex items-center justify-center text-[#254336] mb-5 shadow-xs">
+        <Icon className="w-9 h-9 sm:w-11 sm:h-11 stroke-[1.6]" />
       </div>
 
-      <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight mb-2">
+      <h3 className="text-xl sm:text-2xl font-bold font-serif text-[#1F2A24] tracking-tight mb-2 max-w-lg">
         {title}
       </h3>
 
-      <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-md mb-6 leading-relaxed">
+      <p className="text-sm sm:text-base text-[#6B7A70] max-w-md mb-6 leading-relaxed font-sans">
         {description}
       </p>
 
-      <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3 relative z-10">
         {actionLabel && (actionLink ? (
           <Link
             to={actionLink}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-all shadow-sm hover:shadow"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-semibold text-sm transition-all shadow-xs hover:shadow-sm"
           >
             <span>{actionLabel}</span>
-            <ArrowRight size={16} />
+            <ArrowRight size={15} />
           </Link>
         ) : (
           <button
+            type="button"
             onClick={onAction}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-all shadow-sm hover:shadow cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-semibold text-sm transition-all shadow-xs hover:shadow-sm cursor-pointer"
           >
             <span>{actionLabel}</span>
-            <ArrowRight size={16} />
+            <ArrowRight size={15} />
           </button>
         ))}
 
         {secondaryLabel && (secondaryLink ? (
           <Link
             to={secondaryLink}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 font-medium text-sm transition-all"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#254336] text-[#254336] hover:bg-[#254336]/5 font-semibold text-sm transition-all"
           >
             <span>{secondaryLabel}</span>
           </Link>
         ) : (
           <button
+            type="button"
             onClick={onSecondaryAction}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 font-medium text-sm transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#254336] text-[#254336] hover:bg-[#254336]/5 font-semibold text-sm transition-all cursor-pointer"
           >
             <span>{secondaryLabel}</span>
           </button>

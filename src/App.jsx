@@ -54,6 +54,7 @@ const VendorOrders      = lazy(() => import('@/pages/vendor/Orders'))
 const VendorAnalytics   = lazy(() => import('@/pages/vendor/VendorAnalytics'))
 const VendorInquiries   = lazy(() => import('@/pages/vendor/Inquiries'))
 const ShopStorefront    = lazy(() => import('@/pages/customer/ShopStorefront'))
+const DesignPreview     = lazy(() => import('@/pages/common/DesignPreview'))
 
 // ── Page Loader ───────────────────────────────────────────────
 function PageLoader() {
@@ -120,6 +121,9 @@ export default function App() {
 
             {/* ── Access Denied Screen ── */}
             <Route path={ROUTES.ACCESS_DENIED} element={<AccessDenied />} />
+
+            {/* ── Design System Showcase & Preview ── */}
+            <Route path={ROUTES.DESIGN_PREVIEW} element={<DesignPreview />} />
 
             {/* ── Customer Auth (Guest-only) ── */}
             <Route path={ROUTES.CUSTOMER_LOGIN} element={

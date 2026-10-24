@@ -1,17 +1,20 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Star, ShoppingCart, Heart, Store, Scale, ShieldCheck, AlertCircle } from 'lucide-react'
+import { Heart, ShoppingBag, Store, Scale, Sparkles } from 'lucide-react'
 import { formatPrice } from '@/utils/format'
 import { useCart } from '@/hooks/useCart'
 import { useWishlist } from '@/hooks/useWishlist'
 import { useCompare } from '@/context/CompareContext'
+import ImagePlaceholder from '@/components/common/ImagePlaceholder'
+import RatingStars from '@/components/ui/RatingStars'
+import StatusBadge from '@/components/ui/StatusBadge'
 
 export default function ProductCard({ product, className = '' }) {
   const { addToCart } = useCart()
   const { addToWishlist, isInWishlist } = useWishlist()
   const { addToCompare, isInCompare } = useCompare()
-  const [imageLoaded, setImageLoaded] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
+  const [imageError, setImageError] = useState(false)
 
   if (!product) return null
 
@@ -19,15 +22,13 @@ export default function ProductCard({ product, className = '' }) {
   const isCompared = isInCompare(product.id)
   const isOutOfStock = product.stock !== undefined && product.stock <= 0
   const isLowStock = product.stock !== undefined && product.stock > 0 && product.stock <= (product.low_stock_threshold || 5)
+  const isMadeToOrder = product.inventory_mode === 'made_to_order' || product.is_made_to_order
 
-  const primaryImage = Array.isArray(product.images) && product.images.length > 0
+  const rawImage = Array.isArray(product.images) && product.images.length > 0
     ? product.images[0]
-    : product.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=800&auto=format&fit=crop'
+    : product.image_url
 
-  const hasDiscount = product.original_price && product.original_price > product.price
-  const discountPercent = hasDiscount
-    ? Math.round(((product.original_price - product.price) / product.original_price) * 100)
-    : 0
+  const hasRealImage = Boolean(rawImage) && !imageError
 
   const handleAddToCart = async (e) => {
     e.preventDefault()
@@ -55,143 +56,145 @@ export default function ProductCard({ product, className = '' }) {
 
   const vendorSlug = product.vendor?.slug || product.vendor?.vendor_id || product.vendor_id || 'shop'
   const vendorName = product.vendor?.business_name || product.guild || product.vendor_name || 'Local Seller'
-  const isVerifiedVendor = product.vendor?.is_verified ?? true
 
   return (
     <div
-      className={`group relative bg-white border border-[#E2E5DF] rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col h-full ${className}`}
+      className={`group relative bg-[#FAF8F2] border border-[#E2DCCB] rounded-2xl overflow-hidden shadow-soft hover:shadow-lift transition-all duration-200 flex flex-col h-full ${className}`}
     >
-      {/* ── Top Floating Action Badges ── */}
-      <div className="absolute top-2.5 left-2.5 z-10">
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[#254336] border border-[#E2E5DF] shadow-xs">
-          <Store className="w-2.5 h-2.5 text-[#254336]" /> Local
-        </span>
+      {/* ── Top-Left Status Badge ── */}
+      <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 items-start">
+        {isOutOfStock ? (
+          <StatusBadge status="out-of-stock" size="sm" />
+        ) : isLowStock ? (
+          <StatusBadge status="low-stock" size="sm" />
+        ) : isMadeToOrder ? (
+          <StatusBadge status="made-to-order" size="sm" />
+        ) : product.is_new ? (
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E8E0CC] text-[#254336] border border-[#D9CDB2] shadow-xs">
+            <Sparkles size={11} className="text-[#6B8F71]" /> New
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FAF8F2]/90 backdrop-blur-xs text-[#254336] border border-[#E2DCCB] shadow-xs">
+            <Store size={11} className="text-[#6B8F71]" /> Nearby
+          </span>
+        )}
       </div>
 
+      {/* ── Top-Right Action Buttons (Wishlist & Compare) ── */}
       <div className="absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5">
         <button
+          type="button"
           onClick={handleToggleWishlist}
-          aria-label="Add to wishlist"
-          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+          aria-label={isFavorited ? 'Remove from wishlist' : 'Add to wishlist'}
+          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs ${
             isFavorited
-              ? 'bg-rose-50 text-rose-500 shadow-xs'
-              : 'bg-white/85 backdrop-blur-xs text-[#5E6E65] hover:text-rose-500 hover:bg-white shadow-xs'
+              ? 'bg-[#F78B83] text-white shadow-sm'
+              : 'bg-[#FAF8F2]/90 backdrop-blur-xs text-[#6B7A70] hover:text-[#F78B83] hover:bg-white'
           }`}
         >
-          <Heart size={14} className={isFavorited ? 'fill-rose-500 stroke-rose-500' : 'stroke-current'} />
+          <Heart
+            size={14}
+            className={isFavorited ? 'fill-white stroke-white' : 'stroke-current'}
+          />
         </button>
 
         <button
+          type="button"
           onClick={handleToggleCompare}
           aria-label="Compare product"
           title="Compare product"
-          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs ${
             isCompared
-              ? 'bg-[#254336] text-white shadow-xs'
-              : 'bg-white/85 backdrop-blur-xs text-[#5E6E65] hover:text-[#254336] hover:bg-white shadow-xs'
+              ? 'bg-[#254336] text-white'
+              : 'bg-[#FAF8F2]/90 backdrop-blur-xs text-[#6B7A70] hover:text-[#254336] hover:bg-white'
           }`}
         >
           <Scale size={13} />
         </button>
       </div>
 
-      {/* ── Product Image (Square 1:1 Aspect Ratio to prevent CLS) ── */}
-      <Link to={`/products/${product.id}`} className="block relative w-full pt-[100%] bg-[#F5F6F2] overflow-hidden">
-        <img
-          src={primaryImage}
-          alt={product.name}
-          loading="lazy"
-          onLoad={() => setImageLoaded(true)}
-          className={`absolute inset-0 w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105 ${
-            imageLoaded ? 'opacity-100' : 'opacity-0'
-          } ${isOutOfStock ? 'grayscale opacity-75' : ''}`}
-        />
-        {!imageLoaded && (
-          <div className="absolute inset-0 bg-[#E8ECE7] animate-pulse" />
-        )}
-
-        {hasDiscount && !isOutOfStock && (
-          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-tight bg-[#254336] text-white shadow-xs">
-            {discountPercent}% OFF
-          </span>
-        )}
-
-        {isOutOfStock && (
-          <span className="absolute inset-x-0 bottom-0 py-1 bg-black/80 text-white text-center text-[10px] font-black uppercase tracking-wider">
-            Out of Stock
-          </span>
+      {/* ── Product Image Container (1:1 Aspect Ratio) ── */}
+      <Link
+        to={`/products/${product.id}`}
+        className="block relative w-full pt-[100%] bg-[#F4F1E8] overflow-hidden"
+      >
+        {hasRealImage ? (
+          <img
+            src={rawImage}
+            alt={product.name || 'Product'}
+            loading="lazy"
+            onError={() => setImageError(true)}
+            className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+          />
+        ) : (
+          <div className="absolute inset-0 w-full h-full flex items-center justify-center">
+            <ImagePlaceholder
+              theme="cream"
+              aspect="auto"
+              label={product.name || 'Handmade Item'}
+              className="border-0 rounded-none w-full h-full"
+            />
+          </div>
         )}
       </Link>
 
-      {/* ── Content Body (equal alignment) ── */}
-      <div className="p-3.5 flex flex-col flex-1 justify-between">
-        <div>
-          {/* Vendor Tag with link to public storefront */}
+      {/* ── Product Card Content ── */}
+      <div className="p-3.5 sm:p-4 flex flex-col flex-1 justify-between gap-3">
+        <div className="space-y-1">
+          {/* Seller Line */}
           <Link
             to={`/shop/${vendorSlug}`}
-            className="flex items-center gap-1 text-[11px] font-medium text-[#5E6E65] hover:text-[#254336] mb-1 truncate transition-colors"
+            className="text-[11px] font-semibold text-[#6B8F71] hover:text-[#254336] flex items-center gap-1 line-clamp-1 transition-colors"
           >
-            <span className="truncate">{vendorName}</span>
-            {isVerifiedVendor && (
-              <ShieldCheck size={12} className="text-[#254336] shrink-0" title="Verified Seller" />
-            )}
+            <Store size={12} className="shrink-0" />
+            <span>{vendorName}</span>
           </Link>
 
           {/* Product Title */}
-          <Link
-            to={`/products/${product.id}`}
-            title={product.name}
-            className="block text-sm font-semibold text-[#18241E] hover:text-[#254336] transition-colors line-clamp-2 min-h-[2.5rem] leading-snug mb-1.5"
-          >
-            {product.name}
+          <Link to={`/products/${product.id}`}>
+            <h3 className="text-sm font-semibold font-sans text-[#1F2A24] line-clamp-2 group-hover:text-[#254336] transition-colors leading-snug">
+              {product.name}
+            </h3>
           </Link>
 
-          {/* Rating Badge & Low Stock Warning */}
-          <div className="flex items-center justify-between gap-1.5 mb-2">
-            <div className="flex items-center gap-1">
-              <span className="text-xs font-bold text-[#E5A852] flex items-center gap-0.5">
-                <Star size={11} className="fill-current" />
-                {product.rating ? Number(product.rating).toFixed(1) : '4.8'}
-              </span>
-              <span className="text-[11px] text-[#5E6E65]">({product.review_count || product.reviews_count || 12})</span>
-            </div>
-
-            {isLowStock && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700">
-                <AlertCircle size={10} /> {product.stock} left
-              </span>
-            )}
+          {/* Star Rating (shows only when real reviews/ratings exist) */}
+          <div className="pt-0.5">
+            <RatingStars
+              rating={product.rating || product.average_rating || 0}
+              count={product.reviews_count || product.review_count || 0}
+              size={12}
+            />
           </div>
         </div>
 
-        {/* Pricing & Quick Add to Cart Button (matches customer-design.png) */}
-        <div className="flex items-center justify-between pt-2 border-t border-[#E2E5DF]">
-          <div>
-            <div className="text-base font-bold font-serif text-[#18241E]">
+        {/* ── Price and Quick Add to Cart ── */}
+        <div className="flex items-center justify-between pt-2 border-t border-[#E2DCCB]/60 mt-auto">
+          <div className="flex flex-col leading-none">
+            <span className="text-base sm:text-lg font-bold font-serif text-[#1F2A24]">
               {formatPrice(product.price)}
-            </div>
-            {hasDiscount && (
-              <span className="text-[11px] text-[#5E6E65] line-through block -mt-1">
+            </span>
+            {product.original_price && product.original_price > product.price && (
+              <span className="text-[11px] text-[#6B7A70] line-through mt-0.5">
                 {formatPrice(product.original_price)}
               </span>
             )}
           </div>
 
           <button
+            type="button"
             onClick={handleAddToCart}
-            disabled={isAdding || isOutOfStock}
-            title={isOutOfStock ? 'Sold Out' : 'Add to Cart'}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+            disabled={isOutOfStock || isAdding}
+            aria-label={`Add ${product.name} to cart`}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer shadow-xs ${
               isOutOfStock
-                ? 'bg-[#E2E5DF] text-[#5E6E65] cursor-not-allowed'
-                : 'bg-[#254336] text-white hover:bg-[#1B3127] active:scale-95 shadow-xs'
+                ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                : 'bg-[#254336] text-white hover:bg-[#1D362B] hover:scale-105 active:scale-95'
             }`}
           >
-            <ShoppingCart size={15} />
+            <ShoppingBag size={16} />
           </button>
         </div>
       </div>
     </div>
   )
 }
-

@@ -26,10 +26,13 @@
     }
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/playfair-display": "^5.3.0",
     "@hookform/resolvers": "^3.10.0",
     "@supabase/supabase-js": "^2.118.0",
     "@tanstack/react-query": "^5.104.5",
     "dompurify": "^3.4.17",
+    "framer-motion": "^14.6.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.61.0",
     "qrcode.react": "^4.2.0",
