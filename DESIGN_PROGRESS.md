@@ -104,11 +104,11 @@
 
 ---
 
-## Phase 6: Inventory, Analytics, Messages, Reviews & Settings
-- [ ] Inventory Management (`/vendor/inventory`): stock table, adjust modal, movement log timeline
-- [ ] Vendor Analytics (`/vendor/analytics`): KPI cards, Sales Overview line chart, Order Status donut, Top products
-- [ ] Vendor Inquiries / Messages (`/vendor/inquiries`)
-- [ ] Vendor Storefront Editor & Settings (`/vendor/storefront`, `/vendor/settings`)
+## Phase 6: Inventory, Analytics, Messages, Reviews & Settings (COMPLETED)
+- [x] Inventory Management (`/vendor/inventory`): stock table, adjust modal, movement log timeline
+- [x] Vendor Analytics (`/vendor/analytics`): KPI cards, Sales Overview line chart, Order Status donut, Top products
+- [x] Vendor Inquiries / Messages (`/vendor/inquiries`): 2-column list & chat-style view, WhatsApp reply
+- [x] Vendor Storefront Editor & Settings (`/vendor/storefront`, `/vendor/settings`): branding, delivery radius, QR standee, customer reviews with reply box
 
 ---
 

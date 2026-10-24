@@ -1,29 +1,19 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Boxes,
-  Package,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  Plus,
-  Minus,
-  Search,
-  History,
-  Filter,
-  ArrowUpRight,
-  RefreshCw,
-  Sliders,
-  ChevronDown,
-  ChevronUp,
+  Boxes, Package, AlertTriangle, CheckCircle2, XCircle, Plus, Minus,
+  Search, History, RefreshCw, Sliders, ChevronDown, ChevronUp,
+  ArrowRight, X, Clock, AlertCircle
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { supabase } from '@/lib/supabaseClient'
 import { useAuth } from '@/context/AuthContext'
-import VendorSidebar from '@/components/layout/VendorSidebar'
-import { Skeleton } from '@/components/common/Skeleton'
 import { formatPrice } from '@/utils/format'
 import { ROUTES } from '@/constants/routes'
+import ImagePlaceholder from '@/components/common/ImagePlaceholder'
+import { Skeleton } from '@/components/common/Skeleton'
+import { StatusBadge, StatCard, Button, SearchBar } from '@/components/ui'
+import { BotanicalFlourish } from '@/components/common/BotanicalDecoration'
 
 export default function VendorInventory() {
   const { user } = useAuth()
@@ -33,8 +23,13 @@ export default function VendorInventory() {
   const [inventoryLogs, setInventoryLogs] = useState([])
   const [searchQuery, setSearchQuery] = useState('')
   const [filterTab, setFilterTab] = useState('all') // 'all' | 'low' | 'out' | 'in'
-  const [expandedVariants, setExpandedVariants] = useState({})
-  const [activeTab, setActiveTab] = useState('items') // 'items' | 'logs'
+  const [activeTab, setActiveTab] = useState('table') // 'table' | 'history'
+
+  // Modal State for stock adjustment
+  const [adjustModalProduct, setAdjustModalProduct] = useState(null)
+  const [adjustDelta, setAdjustDelta] = useState(0)
+  const [adjustReason, setAdjustReason] = useState('manual_audit')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     fetchInventoryData()
@@ -43,14 +38,14 @@ export default function VendorInventory() {
   async function fetchInventoryData() {
     setLoading(true)
     try {
-      if (!supabase || !user || !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
+      if (!user) {
         setProducts([])
         setInventoryLogs([])
         setLoading(false)
         return
       }
 
-      // Fetch vendor
+      // Fetch vendor record
       const { data: vData } = await supabase
         .from('vendors')
         .select('id')
@@ -67,54 +62,90 @@ export default function VendorInventory() {
 
         setProducts(pData || [])
 
-        // Fetch inventory logs
-        const { data: logData } = await supabase
-          .from('inventory_logs')
-          .select('*, product:products(name)')
-          .eq('vendor_id', vData.id)
-          .order('created_at', { ascending: false })
-          .limit(50)
+        // Fetch inventory logs if table exists
+        try {
+          const { data: logData } = await supabase
+            .from('inventory_logs')
+            .select('*, product:products(name)')
+            .eq('vendor_id', vData.id)
+            .order('created_at', { ascending: false })
+            .limit(50)
 
-        setInventoryLogs(logData || [])
+          setInventoryLogs(logData || [])
+        } catch {
+          setInventoryLogs([])
+        }
       }
     } catch (err) {
-      console.error('Failed to load inventory:', err)
+      console.error('Failed to load inventory data:', err)
     } finally {
       setLoading(false)
     }
   }
 
-  async function handleAdjustStock(productId, currentStock, delta, reason = 'manual_adjustment') {
-    const newStock = Math.max(0, currentStock + delta)
-    try {
-      if (supabase && !import.meta.env.VITE_SUPABASE_URL.includes('mock-gograb')) {
-        await supabase
-          .from('products')
-          .update({ stock: newStock })
-          .eq('id', productId)
-
-        // Log adjustment
-        await supabase.from('inventory_logs').insert({
-          product_id: productId,
-          change_amount: delta,
-          previous_stock: currentStock,
-          new_stock: newStock,
-          reason,
-        })
-      }
-
-      setProducts((prev) =>
-        prev.map((p) => (p.id === productId ? { ...p, stock: newStock } : p))
-      )
-
-      toast.success(`Stock updated to ${newStock} units`)
-    } catch (err) {
-      toast.error('Failed to update stock')
-    }
+  // Open modal
+  const openAdjustModal = (product) => {
+    setAdjustModalProduct(product)
+    setAdjustDelta(0)
+    setAdjustReason('manual_audit')
   }
 
-  const toggleVariants = (id) => {
-    setExpandedVariants((prev) => ({ ...prev, [id]: !prev[id] }))
+  // Handle confirm adjust stock
+  const handleConfirmAdjust = async () => {
+    if (!adjustModalProduct) return
+    const newStock = Math.max(0, (adjustModalProduct.stock || 0) + adjustDelta)
+    setIsSubmitting(true)
+
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({ stock: newStock })
+        .eq('id', adjustModalProduct.id)
+
+      if (!error) {
+        // Insert log record if table is present
+        try {
+          await supabase.from('inventory_logs').insert({
+            product_id: adjustModalProduct.id,
+            change_amount: adjustDelta,
+            previous_stock: adjustModalProduct.stock,
+            new_stock: newStock,
+            reason: adjustReason,
+          })
+        } catch {
+          // ignore log insert errors
+        }
+
+        // Update local state
+        setProducts((prev) =>
+          prev.map((p) => (p.id === adjustModalProduct.id ? { ...p, stock: newStock } : p))
+        )
+
+        // Prepend local log
+        setInventoryLogs((prev) => [
+          {
+            id: `log-${Date.now()}`,
+            product_id: adjustModalProduct.id,
+            product: { name: adjustModalProduct.name },
+            change_amount: adjustDelta,
+            previous_stock: adjustModalProduct.stock,
+            new_stock: newStock,
+            reason: adjustReason,
+            created_at: new Date().toISOString(),
+          },
+          ...prev,
+        ])
+
+        toast.success(`Stock for "${adjustModalProduct.name}" set to ${newStock} units`)
+        setAdjustModalProduct(null)
+      } else {
+        toast.error('Could not save stock adjustments')
+      }
+    } catch {
+      toast.error('Adjustment failed')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   // Filter products
@@ -130,328 +161,458 @@ export default function VendorInventory() {
     return matchesSearch
   })
 
-  // KPI Calculations
+  // Calculations
   const totalStockUnits = products.reduce((sum, p) => sum + (p.stock || 0), 0)
-  const lowStockCount = products.filter((p) => p.stock > 0 && p.stock <= (p.low_stock_threshold || 5)).length
+  const lowStockProducts = products.filter((p) => p.stock > 0 && p.stock <= (p.low_stock_threshold || 5))
+  const lowStockCount = lowStockProducts.length
   const outOfStockCount = products.filter((p) => (p.stock || 0) === 0).length
 
+  if (loading) {
+    return (
+      <div className="space-y-6 max-w-[1280px]">
+        <div className="flex justify-between items-center pb-4 border-b border-[#E2DCCB]">
+          <Skeleton className="h-8 w-64 rounded-xl" />
+          <Skeleton className="h-10 w-36 rounded-xl" />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-28 rounded-2xl" />
+        </div>
+        <Skeleton className="h-96 rounded-3xl" />
+      </div>
+    )
+  }
+
   return (
-    <div className="min-h-screen bg-[#F5F6F2] flex">
-      <VendorSidebar />
+    <div className="space-y-6 max-w-[1280px]">
 
-      <main className="flex-1 p-6 md:p-8 overflow-y-auto">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold font-serif text-[#18241E]">
-              Inventory Management
-            </h1>
-            <p className="text-xs text-[#5E6E65]">
-              Real-time stock tracking, variant levels, threshold alerts, and audit history logs.
-            </p>
-          </div>
+      {/* ── Page Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E2DCCB]">
+        <div>
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#1F2A24]">
+            Inventory Management
+          </h1>
+          <p className="text-xs sm:text-sm text-[#6B7A70] mt-0.5">
+            Real-time stock monitoring, threshold alerts, physical count audits, and movement history
+          </p>
+        </div>
 
+        <div className="flex items-center gap-3">
+          <Link
+            to={ROUTES.VENDOR_ADD_PRODUCT}
+            className="py-2.5 px-4 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white font-bold text-xs flex items-center gap-1.5 shadow-soft transition-all"
+          >
+            <Plus size={15} />
+            <span>Add New SKU</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* ── Low-Stock Alert Callout Banner ── */}
+      {lowStockCount > 0 && (
+        <div className="p-4 rounded-2xl bg-[#D9A467]/15 border border-[#D9A467]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#1F2A24]">
           <div className="flex items-center gap-3">
-            <Link
-              to={ROUTES.VENDOR_ADD_PRODUCT}
-              className="btn-primary py-2 px-5 text-xs rounded-full flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add New SKU
-            </Link>
-          </div>
-        </div>
-
-        {/* 4 KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-4 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-[#5E6E65]">Total Tracked SKUs</span>
-              <Boxes className="w-4 h-4 text-[#254336]" />
+            <div className="w-8 h-8 rounded-xl bg-[#D9A467] text-white flex items-center justify-center shrink-0">
+              <AlertTriangle size={16} />
             </div>
-            <p className="text-2xl font-bold font-serif text-[#18241E]">{products.length}</p>
-            <p className="text-[11px] text-[#5E6E65] mt-1">{totalStockUnits} total units in stock</p>
-          </div>
-
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-4 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-[#5E6E65]">Low Stock Alerts</span>
-              <AlertTriangle className="w-4 h-4 text-[#E5A852]" />
-            </div>
-            <p className="text-2xl font-bold font-serif text-[#E5A852]">{lowStockCount}</p>
-            <p className="text-[11px] text-[#5E6E65] mt-1">Under 5 units remaining</p>
-          </div>
-
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-4 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-[#5E6E65]">Out of Stock</span>
-              <XCircle className="w-4 h-4 text-[#DC2626]" />
-            </div>
-            <p className="text-2xl font-bold font-serif text-[#DC2626]">{outOfStockCount}</p>
-            <p className="text-[11px] text-[#5E6E65] mt-1">Automatic purchase disabled</p>
-          </div>
-
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-4 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-[#5E6E65]">Inventory Health</span>
-              <CheckCircle2 className="w-4 h-4 text-[#254336]" />
-            </div>
-            <p className="text-2xl font-bold font-serif text-[#254336]">
-              {products.length > 0
-                ? `${Math.round(((products.length - outOfStockCount) / products.length) * 100)}%`
-                : '100%'}
-            </p>
-            <p className="text-[11px] text-[#5E6E65] mt-1">Catalog in-stock ratio</p>
-          </div>
-        </div>
-
-        {/* View Switcher: Items vs History Log */}
-        <div className="flex items-center gap-3 mb-6 border-b border-[#E2E5DF] pb-3">
-          <button
-            onClick={() => setActiveTab('items')}
-            className={`text-xs font-bold pb-1 transition-all flex items-center gap-1.5 ${
-              activeTab === 'items'
-                ? 'text-[#254336] border-b-2 border-[#254336]'
-                : 'text-[#5E6E65] hover:text-[#18241E]'
-            }`}
-          >
-            <Boxes className="w-4 h-4" /> Stock Control Table ({products.length})
-          </button>
-
-          <button
-            onClick={() => setActiveTab('logs')}
-            className={`text-xs font-bold pb-1 transition-all flex items-center gap-1.5 ${
-              activeTab === 'logs'
-                ? 'text-[#254336] border-b-2 border-[#254336]'
-                : 'text-[#5E6E65] hover:text-[#18241E]'
-            }`}
-          >
-            <History className="w-4 h-4" /> Stock History Audit Log ({inventoryLogs.length})
-          </button>
-        </div>
-
-        {activeTab === 'items' ? (
-          /* ── 1. Stock Control Table ── */
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-5 shadow-sm space-y-4">
-            {/* Filter & Search Bar */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto">
-                {['all', 'in', 'low', 'out'].map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setFilterTab(t)}
-                    className={`text-xs px-3.5 py-1.5 rounded-full capitalize font-semibold transition-all ${
-                      filterTab === t
-                        ? 'bg-[#254336] text-white'
-                        : 'bg-[#F5F6F2] text-[#5E6E65] hover:text-[#18241E]'
-                    }`}
-                  >
-                    {t === 'all' && `All Items (${products.length})`}
-                    {t === 'in' && 'In Stock'}
-                    {t === 'low' && `Low Stock (${lowStockCount})`}
-                    {t === 'out' && `Out of Stock (${outOfStockCount})`}
-                  </button>
-                ))}
-              </div>
-
-              <div className="relative w-full sm:w-64">
-                <input
-                  type="text"
-                  placeholder="Filter by product name..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-[#F5F6F2] border border-[#E2E5DF] rounded-full py-1.5 pl-8 pr-3 text-xs text-[#18241E] focus:outline-none focus:border-[#254336]"
-                />
-                <Search className="w-3.5 h-3.5 text-[#5E6E65] absolute left-3 top-2.5" />
-              </div>
-            </div>
-
-            {/* Table */}
-            {filteredProducts.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-[#18241E]">
-                  <thead className="bg-[#F5F6F2] text-[#5E6E65] uppercase text-[10px] tracking-wider font-semibold">
-                    <tr>
-                      <th className="py-3 px-4 rounded-l-xl">Product / SKU</th>
-                      <th className="py-3 px-4">Category</th>
-                      <th className="py-3 px-4">Price</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-center">Current Stock</th>
-                      <th className="py-3 px-4 text-right rounded-r-xl">Quick Adjust</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E5DF]">
-                    {filteredProducts.map((p) => {
-                      const isLow = p.stock > 0 && p.stock <= (p.low_stock_threshold || 5)
-                      const isOut = p.stock === 0
-                      const hasVariants = p.variants && Array.isArray(p.variants) && p.variants.length > 0
-
-                      return (
-                        <tr key={p.id} className="hover:bg-[#F5F6F2]/50 transition-colors">
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-lg bg-[#F5F6F2] overflow-hidden flex-shrink-0 flex items-center justify-center border border-[#E2E5DF]">
-                                {p.image_url ? (
-                                  <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
-                                ) : (
-                                  <Package className="w-4 h-4 text-[#5E6E65]" />
-                                )}
-                              </div>
-                              <div>
-                                <p className="font-semibold text-[#18241E]">{p.name}</p>
-                                {hasVariants && (
-                                  <button
-                                    onClick={() => toggleVariants(p.id)}
-                                    className="text-[10px] text-[#254336] font-medium flex items-center gap-0.5 mt-0.5 hover:underline"
-                                  >
-                                    {p.variants.length} Variants {expandedVariants[p.id] ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4 text-[#5E6E65]">{p.category || 'General'}</td>
-
-                          <td className="py-3.5 px-4 font-bold">{formatPrice(p.price)}</td>
-
-                          <td className="py-3.5 px-4">
-                            {isOut ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#DC2626] bg-[#FEF2F2] px-2.5 py-0.5 rounded-full">
-                                <XCircle className="w-3 h-3" /> Out of Stock
-                              </span>
-                            ) : isLow ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E5A852] bg-[#FDF5E9] px-2.5 py-0.5 rounded-full">
-                                <AlertTriangle className="w-3 h-3" /> Low Stock ({p.stock})
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#254336] bg-[#E8F5E9] px-2.5 py-0.5 rounded-full">
-                                <CheckCircle2 className="w-3 h-3" /> In Stock
-                              </span>
-                            )}
-                          </td>
-
-                          <td className="py-3.5 px-4 text-center font-bold text-sm">
-                            {p.stock} units
-                          </td>
-
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => handleAdjustStock(p.id, p.stock, -1, 'decrement')}
-                                disabled={p.stock <= 0}
-                                className="w-7 h-7 rounded-lg border border-[#E2E5DF] flex items-center justify-center text-[#5E6E65] hover:bg-white hover:text-red-600 disabled:opacity-40"
-                                title="Reduce stock by 1"
-                              >
-                                <Minus className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => handleAdjustStock(p.id, p.stock, 1, 'manual_restock')}
-                                className="w-7 h-7 rounded-lg border border-[#E2E5DF] flex items-center justify-center text-[#5E6E65] hover:bg-white hover:text-[#254336]"
-                                title="Increase stock by 1"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => handleAdjustStock(p.id, p.stock, 10, 'bulk_restock')}
-                                className="px-2 py-1 text-[10px] font-bold rounded-lg bg-[#E8ECE7] text-[#254336] hover:bg-[#DDE5DE]"
-                                title="Restock +10 units"
-                              >
-                                +10
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center py-12">
-                <Boxes className="w-12 h-12 text-[#5E6E65] opacity-30 mx-auto mb-3" />
-                <h3 className="font-serif font-bold text-lg text-[#18241E] mb-1">
-                  No Inventory Items Found
-                </h3>
-                <p className="text-xs text-[#5E6E65] mb-4">
-                  Add products to your catalog to start tracking real-time stock levels.
-                </p>
-                <Link
-                  to={ROUTES.VENDOR_ADD_PRODUCT}
-                  className="btn-primary py-2 px-5 text-xs inline-flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add First Product
-                </Link>
-              </div>
-            )}
-          </div>
-        ) : (
-          /* ── 2. Stock History Audit Log ── */
-          <div className="bg-white border border-[#E2E5DF] rounded-2xl p-5 shadow-sm space-y-4">
             <div>
-              <h2 className="text-base font-bold font-serif text-[#18241E]">
-                Stock History Audit Log
-              </h2>
-              <p className="text-xs text-[#5E6E65]">
-                Complete audit trail of every inventory change (orders placed, cancellations restocked, manual counts).
+              <p className="font-bold text-[#8C5D1E]">
+                {lowStockCount} {lowStockCount === 1 ? 'item is' : 'items are'} running low on inventory
+              </p>
+              <p className="text-[#6B7A70] text-[11px]">
+                Restock soon to avoid automatic order pauses and keep your storefront active.
               </p>
             </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFilterTab('low')}
+            className="px-3 py-1.5 rounded-xl bg-white border border-[#D9A467]/40 text-[#8C5D1E] font-bold text-[11px] hover:bg-[#D9A467]/20 transition-colors shrink-0"
+          >
+            Review Low Stock Items
+          </button>
+        </div>
+      )}
 
-            {inventoryLogs.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-[#18241E]">
-                  <thead className="bg-[#F5F6F2] text-[#5E6E65] uppercase text-[10px] tracking-wider font-semibold">
-                    <tr>
-                      <th className="py-3 px-4 rounded-l-xl">Timestamp</th>
-                      <th className="py-3 px-4">Product Name</th>
-                      <th className="py-3 px-4">Change</th>
-                      <th className="py-3 px-4">Stock Transition</th>
-                      <th className="py-3 px-4 rounded-r-xl">Reason</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E5DF]">
-                    {inventoryLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-[#F5F6F2]/50">
-                        <td className="py-3 px-4 text-[#5E6E65] font-mono text-[11px]">
-                          {new Date(log.created_at).toLocaleString('en-IN', {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          })}
+      {/* ── 4 KPI StatCards ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          icon={Boxes}
+          label="Tracked SKUs"
+          value={products.length}
+          trend={products.length > 0 ? `${totalStockUnits} units` : null}
+          trendDirection="neutral"
+        />
+        <StatCard
+          icon={AlertTriangle}
+          label="Low Stock Alert"
+          value={lowStockCount}
+          trend={lowStockCount > 0 ? "Needs Restock" : "All Good"}
+          trendDirection={lowStockCount > 0 ? "down" : "up"}
+        />
+        <StatCard
+          icon={XCircle}
+          label="Out of Stock"
+          value={outOfStockCount}
+          trend={outOfStockCount > 0 ? "Paused in catalog" : "Zero Stockouts"}
+          trendDirection={outOfStockCount > 0 ? "down" : "up"}
+        />
+        <StatCard
+          icon={CheckCircle2}
+          label="Inventory Health"
+          value={
+            products.length > 0
+              ? `${Math.round(((products.length - outOfStockCount) / products.length) * 100)}%`
+              : '100%'
+          }
+          trend="In-Stock Ratio"
+          trendDirection="up"
+        />
+      </div>
+
+      {/* ── View Switcher: Stock Table vs Movement History ── */}
+      <div className="flex items-center gap-2 border-b border-[#E2DCCB] pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('table')}
+          className={`py-2 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            activeTab === 'table'
+              ? 'bg-[#254336] text-white shadow-soft'
+              : 'text-[#6B7A70] hover:text-[#1F2A24] hover:bg-[#E8E0CC]/40'
+          }`}
+        >
+          <Boxes size={15} />
+          <span>Stock Control Table ({products.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('history')}
+          className={`py-2 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            activeTab === 'history'
+              ? 'bg-[#254336] text-white shadow-soft'
+              : 'text-[#6B7A70] hover:text-[#1F2A24] hover:bg-[#E8E0CC]/40'
+          }`}
+        >
+          <History size={15} />
+          <span>Stock Movement Audit Log ({inventoryLogs.length})</span>
+        </button>
+      </div>
+
+      {/* ── Tab 1: Stock Control Table ── */}
+      {activeTab === 'table' && (
+        <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 shadow-soft space-y-5">
+          {/* Filter Chips & Search Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+              {[
+                { id: 'all', label: `All Items (${products.length})` },
+                { id: 'in', label: 'In Stock' },
+                { id: 'low', label: `Low Stock (${lowStockCount})` },
+                { id: 'out', label: `Out of Stock (${outOfStockCount})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilterTab(tab.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    filterTab === tab.id
+                      ? 'bg-[#254336] text-white shadow-soft'
+                      : 'bg-[#E8E0CC]/60 text-[#6B7A70] hover:text-[#1F2A24]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="w-full sm:w-72">
+              <input
+                type="text"
+                placeholder="Filter SKU by name or category..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-full border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+              />
+            </div>
+          </div>
+
+          {/* Table Container */}
+          {filteredProducts.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-[#1F2A24]">
+                <thead className="bg-[#E8E0CC]/50 text-[#6B7A70] uppercase text-[10px] tracking-wider font-semibold">
+                  <tr>
+                    <th className="py-3 px-4 rounded-l-xl">Product / SKU</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Price</th>
+                    <th className="py-3 px-4">Inventory Status</th>
+                    <th className="py-3 px-4 text-center">Available Units</th>
+                    <th className="py-3 px-4 text-center">Threshold</th>
+                    <th className="py-3 px-4 text-right rounded-r-xl">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2DCCB]">
+                  {filteredProducts.map((p) => {
+                    const threshold = p.low_stock_threshold || 5
+                    const isLow = p.stock > 0 && p.stock <= threshold
+                    const isOut = p.stock === 0
+                    const isMadeToOrder = p.inventory_mode === 'made_to_order'
+
+                    return (
+                      <tr key={p.id} className="hover:bg-[#E8E0CC]/20 transition-colors">
+                        {/* Title and Thumbnail */}
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-11 h-11 rounded-xl bg-[#F4F1E8] border border-[#E2DCCB] overflow-hidden shrink-0 flex items-center justify-center">
+                              {p.image_url ? (
+                                <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
+                              ) : (
+                                <ImagePlaceholder
+                                  theme="cream"
+                                  aspect="auto"
+                                  label={p.name}
+                                  className="w-full h-full border-0 rounded-none"
+                                />
+                              )}
+                            </div>
+                            <div>
+                              <p className="font-bold text-[#1F2A24] line-clamp-1">{p.name}</p>
+                              <span className="text-[10px] text-[#6B7A70]">SKU-{p.id.slice(0, 6)}</span>
+                            </div>
+                          </div>
                         </td>
-                        <td className="py-3 px-4 font-semibold text-[#18241E]">
-                          {log.product?.name || 'Product'}
+
+                        {/* Category */}
+                        <td className="py-3.5 px-4 text-[#6B7A70] font-medium">{p.category || 'General'}</td>
+
+                        {/* Price */}
+                        <td className="py-3.5 px-4 font-serif font-bold text-[#254336]">
+                          {formatPrice(p.price)}
                         </td>
-                        <td className="py-3 px-4 font-bold">
-                          {log.change_amount > 0 ? (
-                            <span className="text-green-600">+{log.change_amount}</span>
+
+                        {/* Status */}
+                        <td className="py-3.5 px-4">
+                          {isMadeToOrder ? (
+                            <StatusBadge status="made_to_order" />
+                          ) : isOut ? (
+                            <StatusBadge status="out_of_stock" />
+                          ) : isLow ? (
+                            <StatusBadge status="low_stock" />
                           ) : (
-                            <span className="text-red-600">{log.change_amount}</span>
+                            <StatusBadge status="in_stock" />
                           )}
                         </td>
-                        <td className="py-3 px-4 text-[#5E6E65]">
-                          {log.previous_stock ?? '—'} &rarr; <span className="font-bold text-[#18241E]">{log.new_stock ?? '—'}</span>
+
+                        {/* Units */}
+                        <td className="py-3.5 px-4 text-center font-bold text-sm">
+                          {isMadeToOrder ? 'Custom Order' : `${p.stock} units`}
                         </td>
-                        <td className="py-3 px-4 capitalize text-xs">
-                          {log.reason?.replace(/_/g, ' ') || 'Adjustment'}
+
+                        {/* Threshold */}
+                        <td className="py-3.5 px-4 text-center text-[#6B7A70]">
+                          {isMadeToOrder ? '—' : `${threshold} units`}
+                        </td>
+
+                        {/* Quick Adjust Button */}
+                        <td className="py-3.5 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => openAdjustModal(p)}
+                            className="px-3 py-1.5 rounded-xl bg-[#E8E0CC] hover:bg-[#254336] text-[#254336] hover:text-white font-bold text-xs transition-colors cursor-pointer"
+                          >
+                            Adjust Stock
+                          </button>
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center py-12">
-                <History className="w-12 h-12 text-[#5E6E65] opacity-30 mx-auto mb-3" />
-                <h3 className="font-serif font-bold text-lg text-[#18241E] mb-1">
-                  No Inventory Logs Yet
-                </h3>
-                <p className="text-xs text-[#5E6E65]">
-                  Every purchase, return, and stock adjustment will be permanently recorded here.
-                </p>
-              </div>
-            )}
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="text-center py-12 space-y-3">
+              <Boxes size={42} className="text-[#6B7A70] opacity-40 mx-auto" />
+              <h3 className="font-serif font-bold text-lg text-[#1F2A24]">
+                No Inventory Items Found
+              </h3>
+              <p className="text-xs text-[#6B7A70] max-w-sm mx-auto">
+                {products.length === 0
+                  ? 'Add products to your catalog to track real-time stock levels, inventory thresholds, and restock logs.'
+                  : 'No items match your active search or filter selection.'}
+              </p>
+              {products.length === 0 && (
+                <Link
+                  to={ROUTES.VENDOR_ADD_PRODUCT}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#254336] text-white text-xs font-bold shadow-soft"
+                >
+                  <Plus size={14} /> Add First Product
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Tab 2: Stock Movement Audit Log ── */}
+      {activeTab === 'history' && (
+        <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl p-6 shadow-soft space-y-5">
+          <div>
+            <h2 className="font-serif text-lg font-bold text-[#1F2A24]">
+              Stock Movement Audit Log
+            </h2>
+            <p className="text-xs text-[#6B7A70]">
+              Chronological ledger tracking sales disbursements, restock receipts, and manual count corrections
+            </p>
           </div>
-        )}
-      </main>
+
+          {inventoryLogs.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-[#1F2A24]">
+                <thead className="bg-[#E8E0CC]/50 text-[#6B7A70] uppercase text-[10px] tracking-wider font-semibold">
+                  <tr>
+                    <th className="py-3 px-4 rounded-l-xl">Timestamp</th>
+                    <th className="py-3 px-4">Product</th>
+                    <th className="py-3 px-4">Adjustment</th>
+                    <th className="py-3 px-4">Stock Transition</th>
+                    <th className="py-3 px-4 rounded-r-xl">Reason</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2DCCB]">
+                  {inventoryLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-[#E8E0CC]/20 transition-colors">
+                      <td className="py-3.5 px-4 text-[#6B7A70] font-mono text-[11px]">
+                        {new Date(log.created_at).toLocaleString('en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </td>
+                      <td className="py-3.5 px-4 font-bold text-[#1F2A24]">
+                        {log.product?.name || 'Artisanal Creation'}
+                      </td>
+                      <td className="py-3.5 px-4 font-bold">
+                        {log.change_amount > 0 ? (
+                          <span className="text-[#254336] font-bold">+{log.change_amount}</span>
+                        ) : (
+                          <span className="text-[#C53030] font-bold">{log.change_amount}</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-[#6B7A70]">
+                        {log.previous_stock ?? '—'} &rarr; <span className="font-bold text-[#1F2A24]">{log.new_stock ?? '—'}</span>
+                      </td>
+                      <td className="py-3.5 px-4 capitalize text-xs">
+                        {log.reason?.replace(/_/g, ' ') || 'Manual Audit'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="text-center py-12 space-y-2">
+              <History size={42} className="text-[#6B7A70] opacity-40 mx-auto" />
+              <h3 className="font-serif font-bold text-lg text-[#1F2A24]">
+                No Inventory Logs Recorded Yet
+              </h3>
+              <p className="text-xs text-[#6B7A70] max-w-sm mx-auto">
+                Whenever you fulfill customer orders, adjust quantities, or receive supplier shipments, full audit history will be archived here.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Adjust Stock Modal ── */}
+      {adjustModalProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-[#FAF8F2] border border-[#E2DCCB] rounded-3xl max-w-md w-full p-6 shadow-lift space-y-5 animate-slide-up">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2DCCB]">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-[#1F2A24]">
+                  Adjust Stock Quantity
+                </h3>
+                <p className="text-xs text-[#6B7A70]">{adjustModalProduct.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdjustModalProduct(null)}
+                className="p-1 rounded-full text-[#6B7A70] hover:text-[#1F2A24]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Stepper for Delta */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-[#1F2A24] block">Quantity Change</label>
+              <div className="flex items-center justify-center gap-4 py-3 bg-[#F4F1E8] rounded-2xl border border-[#E2DCCB]">
+                <button
+                  type="button"
+                  onClick={() => setAdjustDelta((prev) => prev - 1)}
+                  className="w-10 h-10 rounded-xl bg-white border border-[#E2DCCB] flex items-center justify-center font-bold text-base hover:bg-[#E8E0CC] transition-colors"
+                >
+                  <Minus size={16} />
+                </button>
+                <span className="font-serif text-2xl font-bold min-w-[70px] text-center text-[#254336]">
+                  {adjustDelta > 0 ? `+${adjustDelta}` : adjustDelta}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAdjustDelta((prev) => prev + 1)}
+                  className="w-10 h-10 rounded-xl bg-white border border-[#E2DCCB] flex items-center justify-center font-bold text-base hover:bg-[#E8E0CC] transition-colors"
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+
+              <div className="flex justify-between text-xs text-[#6B7A70] px-1 pt-1">
+                <span>Current: {adjustModalProduct.stock} units</span>
+                <span className="font-bold text-[#1F2A24]">
+                  New Total: {Math.max(0, (adjustModalProduct.stock || 0) + adjustDelta)} units
+                </span>
+              </div>
+            </div>
+
+            {/* Reason selector */}
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-[#1F2A24] block">Reason for Adjustment</label>
+              <select
+                value={adjustReason}
+                onChange={(e) => setAdjustReason(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2DCCB] bg-white text-xs text-[#1F2A24] focus:outline-none focus:ring-2 focus:ring-[#6B8F71]"
+              >
+                <option value="restocked_supplier">Received Stock from Artisan / Supplier</option>
+                <option value="manual_audit">Physical Count Correction / Audit</option>
+                <option value="sold_offline">Sold in Physical Store / Bazaar</option>
+                <option value="damaged_discarded">Damaged / Expired / Written Off</option>
+                <option value="order_return">Customer Return Restocked</option>
+              </select>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setAdjustModalProduct(null)}
+                className="w-1/3 py-2.5 rounded-xl border border-[#E2DCCB] text-xs font-semibold text-[#1F2A24] hover:bg-[#E8E0CC]/50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAdjust}
+                disabled={isSubmitting}
+                className="w-2/3 py-2.5 rounded-xl bg-[#254336] hover:bg-[#1D362B] text-white text-xs font-bold shadow-soft transition-all disabled:opacity-50"
+              >
+                {isSubmitting ? 'Updating...' : 'Save Stock Adjustment'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }
